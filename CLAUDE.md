@@ -71,3 +71,11 @@
   `--config-file %USERPROFILE%\.arduinoIDE\arduino-cli.yaml` 付きで使い、ビルドが通ることを確かめる。出力は一時フォルダへ。
 - 書き込みは持ち主が IDE で行う。モータにつながる GPIO（19・23・21・25・22・26）を動かすのは
   f_bench・g_teleop・i_bench・k_teleop だけ。
+
+## 駆動ベース（03）
+
+- 3D プリントで作る計画は `trials/03-mobile-base/plan.md`（採寸は `measure.md`、決めたことと理由は `notes.md`）。
+- `concept.mjs` は計画用の使い捨ての概略図と検査（`node concept.mjs`）。本番の形は採寸のあとで CAD で作る。
+- CAD は build123d。`trials/03-mobile-base/cad/` が uv の環境で、そこで `uv run python <スクリプト>` と流す。Python は uv が入れた 3.12
+  （build123d の OCP は 3.15 の配布物が無い）。PC 全体に Python を入れない。書き出した STL は `cad/stl/`（git に入れない）。
+- 刷る手順は `docs/printing-a1-mini.md`（どの部品にも使う）。部品ごとの設定（材料・向き・ブリムなど）は、その部品の文書に表で書き、この手順へリンクする。

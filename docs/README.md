@@ -8,6 +8,7 @@
 | 場所 | 内容 |
 |---|---|
 | [trial-plan.md](./trial-plan.md) | トライアル計画のたたき（回路・ゴミ箱・プロトタイプ・シミュレーション） |
+| [printing-a1-mini.md](./printing-a1-mini.md) | Bambu Lab A1 mini で部品を刷る手順（どの部品にも使う） |
 | [inherited/](./inherited/README.md) | 旧リポジトリ `smart-trashbox-tribute` から引き継いだドキュメント。前提・目次は [inherited/README.md](./inherited/README.md) にある |
 
 - `inherited/` は引き継いだ時点の記録として残し、書き換えも追加もしない。

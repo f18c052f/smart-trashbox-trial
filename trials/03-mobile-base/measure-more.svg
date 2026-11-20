@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="700" viewBox="0 0 820 700">
+<rect width="820" height="700" fill="#ffffff"/>
+<defs><marker id="a4" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#c03020"/></marker></defs>
+<text x="20" y="28" font-size="18" font-family="'Yu Gothic','Meiryo',sans-serif" font-weight="bold">採寸: F・I・L・M・J の測り方</text>
+<text x="20" y="48" font-size="11" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#444">形は説明のための絵で、寸法どおりではない。</text>
+<rect x="20" y="64" width="380" height="300" fill="none" stroke="#ccc"/>
+<text x="30" y="86" font-size="13" font-family="'Yu Gothic','Meiryo',sans-serif" font-weight="bold">F・I: 穴のところ（横から見た断面）</text>
+<rect x="60" y="174" width="149" height="22" fill="#8fa3c0" stroke="#3a4b65"/>
+<rect x="231" y="174" width="129" height="22" fill="#8fa3c0" stroke="#3a4b65"/>
+<path d="M70,236 Q220,188 350,236 L350,279 L70,279 Z" fill="#c8c8c8" stroke="#555"/>
+<text x="220" y="264" font-size="10" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#333" text-anchor="middle">モータの胴</text>
+<text x="66" y="168" font-size="10" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#333" >フランジ（上の面が取付面）</text>
+<rect x="180" y="134" width="80" height="12" fill="#e6e6e6" stroke="#666"/>
+<line x1="220" y1="146" x2="220" y2="211" stroke="#666" stroke-width="2"/>
+<text x="264" y="136" font-size="10" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#333" >ノギスの尻を上の面に当て、</text>
+<text x="264" y="150" font-size="10" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#333" >デプスの棒を穴に下ろす</text>
+<line x1="240" y1="174" x2="240" y2="211" stroke="#c03020" stroke-width="1.5" marker-start="url(#a4)" marker-end="url(#a4)"/>
+<text x="246" y="204" font-size="13" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#c03020" font-weight="bold" text-anchor="start">I</text>
+<line x1="50" y1="174" x2="50" y2="196" stroke="#c03020" stroke-width="1.5" marker-start="url(#a4)" marker-end="url(#a4)"/>
+<text x="38" y="190" font-size="13" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#c03020" font-weight="bold" text-anchor="end">F</text>
+<text x="50" y="309" font-size="10" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#333" >F: フランジの厚さ（縁をノギスのくちばしで挟む）</text>
+<text x="50" y="327" font-size="10" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#333" >I: 上の面 → モータの胴（4 つの穴で）。I − F がすきま</text>
+<rect x="420" y="64" width="380" height="300" fill="none" stroke="#ccc"/>
+<text x="430" y="86" font-size="13" font-family="'Yu Gothic','Meiryo',sans-serif" font-weight="bold">L: ホイールの外径</text>
+<circle cx="610" cy="224" r="90" fill="#4a4a4a" fill-opacity="0.85" stroke="#222"/>
+<circle cx="610" cy="224" r="22" fill="#999" stroke="#444"/>
+<ellipse cx="691" cy="224" rx="9" ry="20" transform="rotate(0 691 224)" fill="#777" stroke="#222"/>
+<ellipse cx="675.5" cy="271.6" rx="9" ry="20" transform="rotate(36 675.5 271.6)" fill="#777" stroke="#222"/>
+<ellipse cx="635" cy="301" rx="9" ry="20" transform="rotate(72 635 301)" fill="#777" stroke="#222"/>
+<ellipse cx="585" cy="301" rx="9" ry="20" transform="rotate(108 585 301)" fill="#777" stroke="#222"/>
+<ellipse cx="544.5" cy="271.6" rx="9" ry="20" transform="rotate(144 544.5 271.6)" fill="#777" stroke="#222"/>
+<ellipse cx="529" cy="224" rx="9" ry="20" transform="rotate(180 529 224)" fill="#777" stroke="#222"/>
+<ellipse cx="544.5" cy="176.4" rx="9" ry="20" transform="rotate(216 544.5 176.4)" fill="#777" stroke="#222"/>
+<ellipse cx="585" cy="147" rx="9" ry="20" transform="rotate(252 585 147)" fill="#777" stroke="#222"/>
+<ellipse cx="635" cy="147" rx="9" ry="20" transform="rotate(288 635 147)" fill="#777" stroke="#222"/>
+<ellipse cx="675.5" cy="176.4" rx="9" ry="20" transform="rotate(324 675.5 176.4)" fill="#777" stroke="#222"/>
+<line x1="520" y1="224" x2="700" y2="224" stroke="#c03020" stroke-width="1.5" marker-start="url(#a4)" marker-end="url(#a4)"/>
+<text x="610" y="216" font-size="13" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#c03020" font-weight="bold" text-anchor="middle">L</text>
+<text x="434" y="348" font-size="10" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#333" >ローラーの外側を、軸を通る線で挟む。90° 回してもう 1 回</text>
+<rect x="20" y="380" width="380" height="300" fill="none" stroke="#ccc"/>
+<text x="30" y="402" font-size="13" font-family="'Yu Gothic','Meiryo',sans-serif" font-weight="bold">M: ハブのイモネジが D カットの平らな面に当たっているか</text>
+<circle cx="120" cy="530" r="54" fill="#bbb" stroke="#444"/>
+<path d="M95.9,506 A34,34 0 1 0 144.1,506 Z" fill="#eee" stroke="#222"/>
+<line x1="120" y1="450" x2="120" y2="506" stroke="#806000" stroke-width="7"/>
+<text x="120" y="614" font-size="10" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="middle" font-weight="bold" fill="#106030">○ 平らな面に当たる</text>
+<circle cx="300" cy="530" r="54" fill="#bbb" stroke="#444"/>
+<path d="M275.9,506 A34,34 0 1 0 324.1,506 Z" fill="#eee" stroke="#222"/>
+<line x1="369.3" y1="570" x2="329.4" y2="547" stroke="#806000" stroke-width="7"/>
+<text x="300" y="614" font-size="10" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="middle" font-weight="bold" fill="#c03020">× 丸い所に当たる（滑る）</text>
+<text x="34" y="646" font-size="10" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#333" >イモネジを少しゆるめ、平らな面がネジ穴の真下に来るまでハブを回して締める</text>
+<text x="34" y="662" font-size="10" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#333" >（ハブは丸い穴なので、トルクはこのネジ 1 本だけで伝わる）</text>
+<rect x="420" y="380" width="380" height="300" fill="none" stroke="#ccc"/>
+<text x="430" y="402" font-size="13" font-family="'Yu Gothic','Meiryo',sans-serif" font-weight="bold">J1・J2: モータの線の出口と長さ</text>
+<rect x="440" y="430" width="120" height="60" fill="#c8c8c8" stroke="#555"/>
+<rect x="560" y="434" width="14" height="52" fill="#9bb" stroke="#455"/>
+<text x="500" y="464" font-size="10" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#333" text-anchor="middle">モータ</text>
+<text x="567" y="424" font-size="10" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#333" text-anchor="middle">後ろ</text>
+<path d="M574,460 C610,460 615,460 650,460" fill="none" stroke="#c03020" stroke-width="4"/>
+<text x="440" y="510" font-size="10" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#333" >後ろの面から後ろへ出る</text>
+<rect x="440" y="540" width="120" height="60" fill="#c8c8c8" stroke="#555"/>
+<rect x="560" y="544" width="14" height="52" fill="#9bb" stroke="#455"/>
+<text x="500" y="574" font-size="10" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#333" text-anchor="middle">モータ</text>
+<text x="567" y="534" font-size="10" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#333" text-anchor="middle">後ろ</text>
+<path d="M567,600 C567,630 590,635 640,635" fill="none" stroke="#c03020" stroke-width="4"/>
+<text x="440" y="660" font-size="10" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#333" >横（下・上）へ出る</text>
+<text x="670" y="450" font-size="10" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#333" >J1: どちらか</text>
+<text x="670" y="466" font-size="10" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#333" >（違えば言葉で）</text>
+<text x="670" y="580" font-size="10" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#333" >J2: 出口 →</text>
+<text x="670" y="596" font-size="10" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#333" >線の先の長さ</text>
+</svg>

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="470" viewBox="0 0 820 470">
+<rect width="820" height="470" fill="#ffffff"/>
+<defs><marker id="a3" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#c03020"/></marker></defs>
+<text x="20" y="28" font-size="18" font-family="'Yu Gothic','Meiryo',sans-serif" font-weight="bold">採寸: フランジと穴（ふつうの向きで上から見た図）</text>
+<text x="20" y="48" font-size="11" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#444">ホイールを床に置き、取付面を上から見る。ホイールはフランジの下に見える。形は参考値で描いた。</text>
+<rect x="385.5" y="85.3" width="117" height="289.5" fill="#4a4a4a" fill-opacity="0.85" stroke="#222"/>
+<rect x="365.5" y="160" width="20" height="140" fill="#999" stroke="#444"/>
+<rect x="150" y="130" width="215.5" height="200" fill="#8fa3c0" fill-opacity="0.9" stroke="#3a4b65"/>
+<circle cx="199.5" cy="304" r="8" fill="#fff" stroke="#222"/>
+<circle cx="199.5" cy="156" r="8" fill="#fff" stroke="#222"/>
+<circle cx="314" cy="304" r="8" fill="#fff" stroke="#222"/>
+<circle cx="314" cy="156" r="8" fill="#fff" stroke="#222"/>
+<text x="257.8" y="122" font-size="11" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="middle" fill="#3a4b65">フランジ（取付面）</text>
+<text x="444" y="77.3" font-size="11" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="middle">ホイール</text>
+<text x="40" y="234" font-size="10" font-family="'Yu Gothic','Meiryo',sans-serif" >← モータの後ろ</text>
+<line x1="199.5" y1="349" x2="314" y2="349" stroke="#c03020" stroke-width="1.5" marker-start="url(#a3)" marker-end="url(#a3)"/>
+<text x="256.8" y="367" font-size="13" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#c03020" font-weight="bold" text-anchor="middle">G1</text>
+<line x1="229.5" y1="304" x2="229.5" y2="156" stroke="#c03020" stroke-width="1.5" marker-start="url(#a3)" marker-end="url(#a3)"/>
+<text x="237.5" y="234" font-size="13" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#c03020" font-weight="bold" text-anchor="start">G2</text>
+<line x1="150" y1="85" x2="365.5" y2="85" stroke="#c03020" stroke-width="1.5" marker-start="url(#a3)" marker-end="url(#a3)"/>
+<text x="257.8" y="79" font-size="13" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#c03020" font-weight="bold" text-anchor="middle">H1</text>
+<line x1="120" y1="330" x2="120" y2="130" stroke="#c03020" stroke-width="1.5" marker-start="url(#a3)" marker-end="url(#a3)"/>
+<text x="125" y="260" font-size="13" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#c03020" font-weight="bold" text-anchor="start">H2</text>
+<line x1="150" y1="156" x2="199.5" y2="156" stroke="#c03020" stroke-width="1.5" marker-start="url(#a3)" marker-end="url(#a3)"/>
+<text x="174.7" y="150" font-size="13" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#c03020" font-weight="bold" text-anchor="middle">H3</text>
+<line x1="294" y1="85.25" x2="444.00000000000006" y2="85.25" stroke="#c03020" stroke-dasharray="3 2"/>
+<line x1="294" y1="374.75" x2="444.00000000000006" y2="374.75" stroke="#c03020" stroke-dasharray="3 2"/>
+<line x1="314" y1="156" x2="314" y2="85.25" stroke="#c03020" stroke-width="1.5" marker-start="url(#a3)" marker-end="url(#a3)"/>
+<text x="322" y="124.6" font-size="13" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#c03020" font-weight="bold" text-anchor="start">E1</text>
+<line x1="314" y1="304" x2="314" y2="374.75" stroke="#c03020" stroke-width="1.5" marker-start="url(#a3)" marker-end="url(#a3)"/>
+<text x="322" y="343.4" font-size="13" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#c03020" font-weight="bold" text-anchor="start">E2</text>
+<text x="40" y="408" font-size="10" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#333">G1・G2: 穴の中心距離（軸の向き・横の向き）　H1: フランジの長さ（モータの後ろ側の端 → 曲げの外側）</text>
+<text x="40" y="426" font-size="10" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#333">H2: フランジの幅　H3: 内側の列の穴の中心 → フランジのモータの後ろ側の端</text>
+<text x="40" y="444" font-size="10" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#333">E1・E2: 外側の列の左右の穴の中心 → ホイールの横の端（横の向きの距離）。E1 と E2 が同じなら、ホイールは2つの穴の真ん中にある</text>
+</svg>
