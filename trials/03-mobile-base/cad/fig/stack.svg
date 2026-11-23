@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1180" height="760" viewBox="0 0 1180 760">
 <rect width="1180" height="760" fill="#fff"/>
-<text x="20.0" y="30.0" font-size="18" font-family="'Yu Gothic','Meiryo',sans-serif" font-weight="bold">組み上がりの形（ゴミ箱の板と止めはこれから作る）</text>
+<text x="20.0" y="30.0" font-size="18" font-family="'Yu Gothic','Meiryo',sans-serif" font-weight="bold">組み上がりの形（中央板・柱・ゴミ箱の板）</text>
 <text x="20.0" y="50.0" font-size="11" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#444">中央板（いま刷る板）にゴミ箱を直に載せるのではない。柱 4 本で持ち上げた「ゴミ箱の板」に載せ、四隅の止めで横にずれないようにする。値は仮のものを含む。</text>
 <text x="40.0" y="80.0" font-size="14" font-family="'Yu Gothic','Meiryo',sans-serif" font-weight="bold">横から見た図</text>
 <line x1="30" y1="700.0" x2="532.5" y2="700.0" stroke="#222" stroke-width="2"/>
@@ -11,21 +11,21 @@
 <text x="300.0" y="642.0" font-size="11" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="middle">モータ（板の下）</text>
 <rect x="168.2" y="590.0" width="263.5" height="9.3" fill="#f4c46a" stroke="#8a6410"/>
 <text x="439.8" y="598.6" font-size="11" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#8a6410">中央板（いま刷る板、170mm）床から 65〜71</text>
-<rect x="230.2" y="572.6" width="139.5" height="1.9" fill="#3d9a6a" stroke="#1d5a3a"/>
-<rect x="230.2" y="530.7" width="139.5" height="41.9" fill="#3d9a6a" fill-opacity="0.15" stroke="#1d5a3a" stroke-dasharray="4 3"/>
-<text x="300.0" y="555.7" font-size="11" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="middle" fill="#1d5a3a">基板と部品</text>
+<rect x="230.2" y="572.0" width="139.5" height="2.5" fill="#3d9a6a" stroke="#1d5a3a"/>
+<rect x="230.2" y="530.1" width="139.5" height="41.9" fill="#3d9a6a" fill-opacity="0.15" stroke="#1d5a3a" stroke-dasharray="4 3"/>
+<text x="300.0" y="555.0" font-size="11" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="middle" fill="#1d5a3a">基板と部品</text>
 <text x="439.8" y="578.5" font-size="11" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#1d5a3a">基板 81（スペーサ 10mm）</text>
-<rect x="178.8" y="512.5" width="9.9" height="77.5" fill="#888" stroke="#222"/>
-<rect x="411.3" y="512.5" width="9.9" height="77.5" fill="#888" stroke="#222"/>
+<rect x="174.4" y="512.5" width="18.6" height="77.5" fill="#e8a040" stroke="#222"/>
+<rect x="406.9" y="512.5" width="18.6" height="77.5" fill="#e8a040" stroke="#222"/>
 <text x="177.8" y="551.2" font-size="11" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="end">柱</text>
-<text x="439.8" y="537.2" font-size="11" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#444">柱 50mm（四隅）</text>
+<text x="439.8" y="537.2" font-size="11" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#444">柱 50mm（四隅。PLA で刷る）</text>
 <rect x="168.2" y="504.7" width="263.5" height="7.8" fill="#a070d0" fill-opacity="0.7" stroke="#5a2a80"/>
 <text x="439.8" y="512.6" font-size="11" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#5a2a80">ゴミ箱の板（170mm）121〜126</text>
 <path d="M160.5,504.7 L439.5,504.7 L470.5,140.4 L129.5,140.4 Z" fill="#555" fill-opacity="0.12" stroke="#333"/>
 <text x="300.0" y="322.6" font-size="13" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="middle">ゴミ箱（No.335）</text>
 <text x="300.0" y="340.6" font-size="11" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="middle" fill="#444">底 約 Ø180、上 約 Ø220</text>
-<rect x="193.7" y="473.7" width="6.6" height="31.0" fill="#a070d0" fill-opacity="0.8" stroke="#5a2a80"/>
-<rect x="399.7" y="473.7" width="6.6" height="31.0" fill="#a070d0" fill-opacity="0.8" stroke="#5a2a80"/>
+<rect x="192.0" y="473.7" width="8.2" height="31.0" fill="#a070d0" fill-opacity="0.8" stroke="#5a2a80"/>
+<rect x="399.7" y="473.7" width="8.2" height="31.0" fill="#a070d0" fill-opacity="0.8" stroke="#5a2a80"/>
 <text x="194.3" y="469.7" font-size="11" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="end" fill="#5a2a80">止め（四隅）</text>
 <text x="439.8" y="144.4" font-size="11" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#444">ゴミ箱の上の縁 361</text>
 <text x="730.0" y="80.0" font-size="14" font-family="'Yu Gothic','Meiryo',sans-serif" font-weight="bold">上から見た図（ゴミ箱の板の高さ）</text>
@@ -33,18 +33,22 @@
 <circle cx="900" cy="330" r="181.5" fill="none" stroke="#333" stroke-dasharray="6 4"/>
 <circle cx="900" cy="330" r="148.5" fill="#555" fill-opacity="0.18" stroke="#333" stroke-width="1.5"/>
 <circle cx="900" cy="330" r="140.2" fill="none" stroke="#333" stroke-dasharray="2 3"/>
-<circle cx="1023.8" cy="206.2" r="5.3" fill="#888" stroke="#222"/>
-<path d="M1025.9,248.2 A150.2,150.2 0 0 0 981.8,204.1 L987.2,195.8 A160.0,160.0 0 0 1 1034.2,242.8 Z" fill="#a070d0" stroke="#5a2a80"/>
-<circle cx="776.2" cy="206.2" r="5.3" fill="#888" stroke="#222"/>
-<path d="M818.2,204.1 A150.2,150.2 0 0 0 774.1,248.2 L765.8,242.8 A160.0,160.0 0 0 1 812.8,195.8 Z" fill="#a070d0" stroke="#5a2a80"/>
-<circle cx="1023.8" cy="453.8" r="5.3" fill="#888" stroke="#222"/>
-<path d="M981.8,455.9 A150.2,150.2 0 0 0 1025.9,411.8 L1034.2,417.2 A160.0,160.0 0 0 1 987.2,464.2 Z" fill="#a070d0" stroke="#5a2a80"/>
-<circle cx="776.2" cy="453.8" r="5.3" fill="#888" stroke="#222"/>
-<path d="M774.1,411.8 A150.2,150.2 0 0 0 818.2,455.9 L812.8,464.2 A160.0,160.0 0 0 1 765.8,417.2 Z" fill="#a070d0" stroke="#5a2a80"/>
+<rect x="1013.9" y="196.3" width="19.8" height="19.8" fill="#e8a040" fill-opacity="0.5" stroke="#222" stroke-dasharray="3 2"/>
+<circle cx="1023.8" cy="206.2" r="5.4" fill="#fff" stroke="#222"/>
+<path d="M1025.9,248.2 A150.2,150.2 0 0 0 981.8,204.1 L988.5,193.7 A162.5,162.5 0 0 1 1036.3,241.5 Z" fill="#a070d0" stroke="#5a2a80"/>
+<rect x="766.4" y="196.3" width="19.8" height="19.8" fill="#e8a040" fill-opacity="0.5" stroke="#222" stroke-dasharray="3 2"/>
+<circle cx="776.2" cy="206.2" r="5.4" fill="#fff" stroke="#222"/>
+<path d="M818.2,204.1 A150.2,150.2 0 0 0 774.1,248.2 L763.7,241.5 A162.5,162.5 0 0 1 811.5,193.7 Z" fill="#a070d0" stroke="#5a2a80"/>
+<rect x="1013.9" y="443.9" width="19.8" height="19.8" fill="#e8a040" fill-opacity="0.5" stroke="#222" stroke-dasharray="3 2"/>
+<circle cx="1023.8" cy="453.8" r="5.4" fill="#fff" stroke="#222"/>
+<path d="M981.8,455.9 A150.2,150.2 0 0 0 1025.9,411.8 L1036.3,418.5 A162.5,162.5 0 0 1 988.5,466.3 Z" fill="#a070d0" stroke="#5a2a80"/>
+<rect x="766.4" y="443.9" width="19.8" height="19.8" fill="#e8a040" fill-opacity="0.5" stroke="#222" stroke-dasharray="3 2"/>
+<circle cx="776.2" cy="453.8" r="5.4" fill="#fff" stroke="#222"/>
+<path d="M774.1,411.8 A150.2,150.2 0 0 0 818.2,455.9 L811.5,466.3 A162.5,162.5 0 0 1 763.7,418.5 Z" fill="#a070d0" stroke="#5a2a80"/>
 <text x="900.0" y="324.0" font-size="12" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="middle">ゴミ箱の底（約 Ø180）</text>
 <text x="900.0" y="342.0" font-size="12" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="middle">が板の上に載る</text>
 <text x="900.0" y="527.5" font-size="10" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="middle" fill="#444">破線: ゴミ箱の上の縁（約 Ø220）</text>
-<text x="1036.2" y="181.8" font-size="11" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="end" fill="#5a2a80">四隅: 柱（灰色）と止め（紫）</text>
+<text x="900.0" y="134.5" font-size="11" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="middle" fill="#5a2a80">四隅: 止め（紫）、柱（橙の破線、板の下）とねじ</text>
 <text x="730.0" y="560.0" font-size="11" font-family="'Yu Gothic','Meiryo',sans-serif" >・板は四角（170mm）。丸い底からはみ出す四隅に、柱と止めを置く。</text>
 <text x="730.0" y="580.0" font-size="11" font-family="'Yu Gothic','Meiryo',sans-serif" >・基板が板の真ん中を占めるので、柱は四隅にしか立てられない（notes.md）。</text>
 <text x="730.0" y="600.0" font-size="11" font-family="'Yu Gothic','Meiryo',sans-serif" >・ゴミ箱は止めの内側に置くだけ。持ち上げれば外れる（中身を捨てるため）。</text>

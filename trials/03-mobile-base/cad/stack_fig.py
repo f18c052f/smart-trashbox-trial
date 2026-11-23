@@ -2,7 +2,7 @@
 
     uv run python stack_fig.py   → fig/stack.svg
 
-ゴミ箱の板と止めはまだ形を作っていない（段 5）。この図の値は params.py と参考値（ゴミ箱）から。
+値は params.py から（ゴミ箱は参考値）。ゴミ箱の板・止め・柱の形は bin_plate.py。
 """
 
 import math
@@ -13,22 +13,22 @@ import params as P
 
 HERE = Path(__file__).parent
 
-# ゴミ箱（docs/inherited/reference-measurements.md の参考値。山田化学 No.335）
-BIN_BOTTOM_R, BIN_FLAT_R, BIN_TOP_R, BIN_H = 90.0, 85.0, 110.0, 235.0
-BIN_TAPER = math.tan(math.radians(4.9))
+BIN_BOTTOM_R, BIN_FLAT_R, BIN_TOP_R, BIN_H = P.BIN_BOTTOM_R, P.BIN_FLAT_R, P.BIN_TOP_R, P.BIN_H
 # 高さ（床から）
 Z_CP0 = P.MOUNT_Z
 Z_CP1 = Z_CP0 + P.PLATE_T
-Z_BOARD0 = Z_CP1 + 10.0
-Z_BOARD1 = Z_BOARD0 + 1.2
-Z_PARTS = Z_BOARD1 + 27.0  # いちばん高い部品（仮）
+Z_BOARD0 = Z_CP1 + P.BOARD_SPACER
+Z_BOARD1 = Z_BOARD0 + P.BOARD_T
+Z_PARTS = Z_BOARD1 + P.TALLEST  # いちばん高い部品（仮。C1）
 Z_AIR = Z_PARTS + 10.0
-POST_L = 50.0
+POST_L = P.POST_L
 Z_BP0 = Z_CP1 + POST_L
-Z_BP1 = Z_BP0 + 5.0
+Z_BP1 = Z_BP0 + P.BIN_PLATE_T
 Z_BIN1 = Z_BP1 + BIN_H
-STOP_H = 20.0
-STOP_IN = BIN_BOTTOM_R + 1.0  # 止めの内側（ゴミ箱の底の外径 + すきま）
+STOP_H = P.STOP_H
+STOP_IN = BIN_BOTTOM_R + P.STOP_GAP  # 止めの内側（ゴミ箱の底の外径 + すきま）
+STOP_OUT = P.STOP_R_OUT
+PW = P.POST_W / 2  # 柱の断面の半分（四角）
 HALF = P.PLATE_SIZE / 2
 
 
@@ -37,7 +37,7 @@ def svg():
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">', f'<rect width="{W}" height="{H}" fill="#fff"/>']
     font = "font-family=\"'Yu Gothic','Meiryo',sans-serif\""
     t = lambda x, y, s, size=11, extra="": out.append(f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size}" {font} {extra}>{s}</text>')
-    t(20, 30, "組み上がりの形（ゴミ箱の板と止めはこれから作る）", 18, 'font-weight="bold"')
+    t(20, 30, "組み上がりの形（中央板・柱・ゴミ箱の板）", 18, 'font-weight="bold"')
     t(20, 50, "中央板（いま刷る板）にゴミ箱を直に載せるのではない。柱 4 本で持ち上げた「ゴミ箱の板」に載せ、四隅の止めで横にずれないようにする。値は仮のものを含む。", 11, 'fill="#444"')
 
     # --- 左: 横から（四隅の柱を通る断面を、前から見た形） ---
@@ -60,9 +60,9 @@ def svg():
     t(X(0), Z((Z_BOARD1 + Z_PARTS) / 2) + 4, "基板と部品", 11, 'text-anchor="middle" fill="#1d5a3a"')
     t(X(HALF) + 8, Z(Z_BOARD0) + 4, f"基板 {Z_BOARD0:.0f}（スペーサ 10mm）", 11, 'fill="#1d5a3a"')
     for px in (-75, 75):
-        box(px - 3.2, Z_CP1, px + 3.2, Z_BP0, 'fill="#888" stroke="#222"')
+        box(px - PW, Z_CP1, px + PW, Z_BP0, 'fill="#e8a040" stroke="#222"')
     t(X(-75) - 6, Z((Z_CP1 + Z_BP0) / 2), "柱", 11, 'text-anchor="end"')
-    t(X(HALF) + 8, Z((Z_CP1 + Z_BP0) / 2) - 14, f"柱 {POST_L:.0f}mm（四隅）", 11, 'fill="#444"')
+    t(X(HALF) + 8, Z((Z_CP1 + Z_BP0) / 2) - 14, f"柱 {POST_L:.0f}mm（四隅。PLA で刷る）", 11, 'fill="#444"')
     box(-HALF, Z_BP0, HALF, Z_BP1, 'fill="#a070d0" fill-opacity="0.7" stroke="#5a2a80"')
     t(X(HALF) + 8, Z((Z_BP0 + Z_BP1) / 2) + 4, f"ゴミ箱の板（170mm）{Z_BP0:.0f}〜{Z_BP1:.0f}", 11, 'fill="#5a2a80"')
     # ゴミ箱（台形）
@@ -72,7 +72,7 @@ def svg():
     # 止め: 四隅（45°）にあるので、前から見ると中心から STOP_IN × cos45 の所に、ゴミ箱の手前と奥に重なって見える
     c45 = math.cos(math.radians(45))
     for sx in (-1, 1):
-        x0, x1 = sorted((sx * STOP_IN * c45, sx * (STOP_IN + 6) * c45))
+        x0, x1 = sorted((sx * STOP_IN * c45, sx * STOP_OUT * c45))
         box(x0, Z_BP1, x1, Z_BP1 + STOP_H, 'fill="#a070d0" fill-opacity="0.8" stroke="#5a2a80"')
     t(X(-STOP_IN * c45) - 6, Z(Z_BP1 + STOP_H) - 4, "止め（四隅）", 11, 'text-anchor="end" fill="#5a2a80"')
     t(X(HALF) + 8, Z(Z_BIN1) + 4, f"ゴミ箱の上の縁 {Z_BIN1:.0f}", 11, 'fill="#444"')
@@ -88,18 +88,19 @@ def svg():
     out.append(f'<circle cx="{cx}" cy="{cy}" r="{BIN_BOTTOM_R * s2:.1f}" fill="#555" fill-opacity="0.18" stroke="#333" stroke-width="1.5"/>')
     out.append(f'<circle cx="{cx}" cy="{cy}" r="{BIN_FLAT_R * s2:.1f}" fill="none" stroke="#333" stroke-dasharray="2 3"/>')
     for px, py in P.POSTS:
-        out.append(f'<circle cx="{U(px):.1f}" cy="{V(py):.1f}" r="{3.2 * s2:.1f}" fill="#888" stroke="#222"/>')
+        out.append(f'<rect x="{U(px - PW):.1f}" y="{V(py + PW):.1f}" width="{2 * PW * s2:.1f}" height="{2 * PW * s2:.1f}" fill="#e8a040" fill-opacity="0.5" stroke="#222" stroke-dasharray="3 2"/>')
+        out.append(f'<circle cx="{U(px):.1f}" cy="{V(py):.1f}" r="{P.HEAD_D / 2 * s2:.1f}" fill="#fff" stroke="#222"/>')
         a = math.atan2(py, px)
         # 止め: ゴミ箱の底の外で、柱より内側の弧
-        a0, a1 = a - math.radians(12), a + math.radians(12)
-        r0, r1 = STOP_IN, STOP_IN + 6
+        a0, a1 = a - math.radians(P.STOP_HALF_DEG), a + math.radians(P.STOP_HALF_DEG)
+        r0, r1 = STOP_IN, STOP_OUT
         d = (f"M{U(r0 * math.cos(a0)):.1f},{V(r0 * math.sin(a0)):.1f} A{r0 * s2:.1f},{r0 * s2:.1f} 0 0 0 {U(r0 * math.cos(a1)):.1f},{V(r0 * math.sin(a1)):.1f} "
              f"L{U(r1 * math.cos(a1)):.1f},{V(r1 * math.sin(a1)):.1f} A{r1 * s2:.1f},{r1 * s2:.1f} 0 0 1 {U(r1 * math.cos(a0)):.1f},{V(r1 * math.sin(a0)):.1f} Z")
         out.append(f'<path d="{d}" fill="#a070d0" stroke="#5a2a80"/>')
     t(cx, cy - 6, "ゴミ箱の底（約 Ø180）", 12, 'text-anchor="middle"')
     t(cx, cy + 12, "が板の上に載る", 12, 'text-anchor="middle"')
     t(cx, V(-BIN_TOP_R) + 16, "破線: ゴミ箱の上の縁（約 Ø220）", 10, 'text-anchor="middle" fill="#444"')
-    t(U(HALF) - 4, V(HALF) - 8, "四隅: 柱（灰色）と止め（紫）", 11, 'text-anchor="end" fill="#5a2a80"')
+    t(cx, V(BIN_TOP_R) - 14, "四隅: 止め（紫）、柱（橙の破線、板の下）とねじ", 11, 'text-anchor="middle" fill="#5a2a80"')
     notes = [
         "・板は四角（170mm）。丸い底からはみ出す四隅に、柱と止めを置く。",
         "・基板が板の真ん中を占めるので、柱は四隅にしか立てられない（notes.md）。",
