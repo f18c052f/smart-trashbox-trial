@@ -423,12 +423,15 @@ function measureSideSvg() {
     const sh = (h) => base - h * S;
     const box = (a1, a2, z1, z2, sty) => { const h1 = Math.min(up(z1), up(z2)), h2 = Math.max(up(z1), up(z2)); out.push(`<rect x="${f1(sx(a1))}" y="${f1(sh(h2))}" width="${f1((a2 - a1) * S)}" height="${f1((h2 - h1) * S)}" ${sty}/>`); };
     out.push(`<rect x="40" y="${base}" width="${W - 80}" height="12" fill="#d8c8a8" stroke="#8a7a58"/>`, txt(44, base + 28, label, 12, 'font-weight="bold"'));
-    box(a0, face, V.motorZ[0], V.motorZ[1], 'fill="#c8c8c8" stroke="#555"');
+    const gb = face - 22; // ギヤボックスの長さ（絵のための仮の値）
+    box(a0, gb, V.motorZ[0] + 1, V.motorZ[1] - 1, 'fill="#c8c8c8" stroke="#555"');
+    box(gb, face, V.motorZ[0], V.motorZ[1], 'fill="#d8c890" stroke="#7a6a30"');
     box(face, R - V.wheelW / 2, wheelC - V.hubR, wheelC + V.hubR, 'fill="#999" stroke="#444"');
     box(R - V.wheelW / 2, R + V.wheelW / 2, 0, V.wheelD, 'fill="#4a4a4a" fill-opacity="0.85" stroke="#222"');
     box(face - V.flangeLen, face, V.mountZ - V.flangeT, V.mountZ, 'fill="#8fa3c0" stroke="#3a4b65"');
     box(face - V.plateT, face, V.bracketLowZ, V.mountZ, 'fill="#8fa3c0" stroke="#3a4b65"');
-    out.push(txt(sx((a0 + face) / 2), sh(up((V.motorZ[0] + V.motorZ[1]) / 2)) + 4, 'モータ', 12, 'text-anchor="middle"'));
+    out.push(txt(sx((a0 + gb) / 2), sh(up((V.motorZ[0] + V.motorZ[1]) / 2)) + 4, 'モータの胴', 11, 'text-anchor="middle"'));
+    out.push(txt(sx((gb + face) / 2), sh(up((V.motorZ[0] + V.motorZ[1]) / 2)) - 4, 'ギヤ', 11, 'text-anchor="middle"'), txt(sx((gb + face) / 2), sh(up((V.motorZ[0] + V.motorZ[1]) / 2)) + 10, 'ボックス', 11, 'text-anchor="middle"'));
     out.push(txt(sx(R), sh(up(wheelC)) + 4, 'ホイール', 10, 'text-anchor="middle" fill="#fff"'));
     return sh;
   };
@@ -449,6 +452,7 @@ function measureSideSvg() {
   // 姿勢2: ふつうの向き（ホイールを机に置き、モータの後ろを台で支える）
   const up2 = (z) => z;
   const sh2 = unit(730, up2, '姿勢2: ふつうの向き（ホイールを机に置き、モータの後ろを台で支えてフランジを水平に）');
+  { const face = V.R - V.faceToWheel; out.push(txt(sx(face - V.flangeLen) - 6, sh2(V.mountZ) + 2, 'フランジ →', 10, 'fill="#3a4b65" font-weight="bold" text-anchor="end"'), txt(sx(face - V.flangeLen) - 6, sh2(V.mountZ) + 15, '（ブラケットの平らな板、穴 4 つ）', 9, 'fill="#3a4b65" text-anchor="end"'), txt(sx(face) + 3, sh2(V.mountZ + 3), '← 立ち上がり', 9, 'fill="#3a4b65"')); }
   out.push(`<rect x="${f1(sx(a0 + 4))}" y="${f1(sh2(V.motorZ[0]))}" width="${f1(14 * S)}" height="${f1(V.motorZ[0] * S)}" fill="#e8dcc0" stroke="#8a7a58"/>`, txt(sx(a0 + 11), sh2(V.motorZ[0] / 2) + 4, '台', 9, 'text-anchor="middle"'));
   // 目印のねじ（内側の列に上から差す）と、当てる直角定規
   out.push(`<rect x="${f1(sx(ai) - 1.5 * S)}" y="${f1(sh2(V.mountZ + 14))}" width="${3 * S}" height="${17 * S}" fill="#e0b020" stroke="#806000"/>`);

@@ -55,8 +55,8 @@ def bar(s: float):
 
 def pin_spacing(part) -> float:
     """刷る形から、突起の先の円の中心距離を測り直す（書いた数字と合うか）。"""
-    top = max(e.center().Z for e in part.edges().filter_by(GeomType.CIRCLE))
-    xs = sorted({round(e.center().X, 3) for e in part.edges().filter_by(GeomType.CIRCLE) if abs(e.center().Z - top) < 0.01})
+    top = max(e.arc_center.Z for e in part.edges().filter_by(GeomType.CIRCLE))
+    xs = sorted({round(e.arc_center.X, 3) for e in part.edges().filter_by(GeomType.CIRCLE) if abs(e.arc_center.Z - top) < 0.01})
     return xs[-1] - xs[0]
 
 
@@ -82,7 +82,7 @@ def main():
         d = Path(sys.argv[sys.argv.index("--svg") + 1])
         vis, hid = allp.project_to_viewport((60, -120, 140), viewport_up=(0, 0, 1))
         size = max(*Compound(children=vis + hid).bounding_box().size)
-        svg = ExportSVG(scale=600 / size)
+        svg = ExportSVG(scale=170 / size, margin=5)
         svg.add_layer("v", line_weight=0.4)
         svg.add_layer("h", line_color="silver", line_type=LineType.ISO_DOT, line_weight=0.2)
         svg.add_shape(vis, layer="v")

@@ -5,12 +5,15 @@
 <text x="20" y="48" font-size="11" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#444">駆動ユニットを1組組んで測る。形は参考値で描いたもので、実物と違ってよい。</text>
 <rect x="40" y="320" width="740" height="12" fill="#d8c8a8" stroke="#8a7a58"/>
 <text x="44" y="348" font-size="12" font-family="'Yu Gothic','Meiryo',sans-serif" font-weight="bold">姿勢1: 取付面を下にして机に置く（ホイールが上）</text>
-<rect x="170" y="165.2" width="237.2" height="140.4" fill="#c8c8c8" stroke="#555"/>
+<rect x="170" y="168.8" width="158" height="133.2" fill="#c8c8c8" stroke="#555"/>
+<rect x="328" y="165.2" width="79.2" height="140.4" fill="#d8c890" stroke="#7a6a30"/>
 <rect x="407.2" y="157.8" width="14.4" height="100.8" fill="#999" stroke="#444"/>
 <rect x="421.6" y="104" width="84.2" height="208.4" fill="#4a4a4a" fill-opacity="0.85" stroke="#222"/>
 <rect x="252.1" y="308.5" width="155.2" height="11.5" fill="#8fa3c0" stroke="#3a4b65"/>
 <rect x="398.2" y="175.3" width="9" height="144.7" fill="#8fa3c0" stroke="#3a4b65"/>
-<text x="288.6" y="239.4" font-size="12" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="middle">モータ</text>
+<text x="249" y="239.4" font-size="11" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="middle">モータの胴</text>
+<text x="367.6" y="231.4" font-size="11" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="middle">ギヤ</text>
+<text x="367.6" y="245.4" font-size="11" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="middle">ボックス</text>
 <text x="463.8" y="212.2" font-size="10" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="middle" fill="#fff">ホイール</text>
 <text x="329.7" y="315" font-size="9" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="middle" fill="#3a4b65">取付面（机に当たる）</text>
 <line x1="527.5" y1="320" x2="527.5" y2="104" stroke="#c03020" stroke-width="1.5" marker-start="url(#a2)" marker-end="url(#a2)"/>
@@ -26,13 +29,19 @@
 <text x="164" y="240.8" font-size="9" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="end">いちばん高い所</text>
 <rect x="40" y="730" width="740" height="12" fill="#d8c8a8" stroke="#8a7a58"/>
 <text x="44" y="758" font-size="12" font-family="'Yu Gothic','Meiryo',sans-serif" font-weight="bold">姿勢2: ふつうの向き（ホイールを机に置き、モータの後ろを台で支えてフランジを水平に）</text>
-<rect x="170" y="528.4" width="237.2" height="140.4" fill="#c8c8c8" stroke="#555"/>
+<rect x="170" y="532" width="158" height="133.2" fill="#c8c8c8" stroke="#555"/>
+<rect x="328" y="528.4" width="79.2" height="140.4" fill="#d8c890" stroke="#7a6a30"/>
 <rect x="407.2" y="575.4" width="14.4" height="100.8" fill="#999" stroke="#444"/>
 <rect x="421.6" y="521.6" width="84.2" height="208.4" fill="#4a4a4a" fill-opacity="0.85" stroke="#222"/>
 <rect x="252.1" y="514" width="155.2" height="11.5" fill="#8fa3c0" stroke="#3a4b65"/>
 <rect x="398.2" y="514" width="9" height="144.7" fill="#8fa3c0" stroke="#3a4b65"/>
-<text x="288.6" y="602.6" font-size="12" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="middle">モータ</text>
+<text x="249" y="602.6" font-size="11" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="middle">モータの胴</text>
+<text x="367.6" y="594.6" font-size="11" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="middle">ギヤ</text>
+<text x="367.6" y="608.6" font-size="11" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="middle">ボックス</text>
 <text x="463.8" y="629.8" font-size="10" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="middle" fill="#fff">ホイール</text>
+<text x="246.1" y="516" font-size="10" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#3a4b65" font-weight="bold" text-anchor="end">フランジ →</text>
+<text x="246.1" y="529" font-size="9" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#3a4b65" text-anchor="end">（ブラケットの平らな板、穴 4 つ）</text>
+<text x="410.2" y="503.2" font-size="9" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#3a4b65">← 立ち上がり</text>
 <rect x="184.4" y="668.8" width="50.4" height="61.2" fill="#e8dcc0" stroke="#8a7a58"/>
 <text x="209.6" y="703.4" font-size="9" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="middle">台</text>
 <rect x="282.3" y="463.6" width="10.8" height="61.2" fill="#e0b020" stroke="#806000"/>
