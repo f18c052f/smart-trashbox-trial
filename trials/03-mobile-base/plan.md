@@ -26,6 +26,7 @@
 | [measure.md](./measure.md) | 採寸の手順と記入表。[measure-side.svg](./measure-side.svg)・[measure-top.svg](./measure-top.svg)・[measure-more.svg](./measure-more.svg) はその図 |
 | [cad/](./cad/) | build123d（Python）で形を作る所。uv の環境（`pyproject.toml`）。寸法はすべて `params.py`。部品ごとのスクリプトは下の表。図は `cad/fig/`、STL は `cad/stl/`（git に入れない） |
 | [concept.mjs](./concept.mjs)・[concept-top.svg](./concept-top.svg)・[concept-side.svg](./concept-side.svg) | 計画の最初（採寸の前）の概略図と検査。**古い**（モータ台・丸いゴミ箱の板のころ）。いまの形は `cad/fig/` を見る |
+| [firmware/](./firmware/) | 床で走らせるファーム m_drive（走行・計測・低電圧保護・Flash への記録）。入口は [firmware/README.md](./firmware/README.md)、ブレッドボードで確かめる手順は [bench-procedure.md](./firmware/bench-procedure.md) |
 
 | スクリプト（`cad/`） | 書き出す物 |
 |---|---|
@@ -265,6 +266,7 @@
 | 5 | 基板が届いたら、中央板に取付穴をあけ、基板・電池・SW1 を載せて配線 → 01 の [procedure.md の段 9](../01-circuit/perfboard/procedure.md)（LiPo で浮かせて回す）→ 03 の床の走行 | 持ち主（手順は Claude） |
 
 - 刷ったものが合わなければ、刷り直しは部品ごとにできる。
+- ファーム: 基板を待つあいだに、ブレッドボードで m_drive を確かめる（[firmware/bench-procedure.md](./firmware/bench-procedure.md)。持ち主）。床の手順は、機体が組み上がる前に Claude が書く。
 - 基板ができる前でも 1〜4 は進められる。基板の取付穴と柱の長さの確かめは、基板ができてから。
 
 ## 買う物・手元の物

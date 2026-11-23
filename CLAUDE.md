@@ -75,12 +75,13 @@
 ## ファーム
 
 - 段階2・3の使い捨てのファームは `trials/01-circuit/firmware/<順>_<名前>/<順>_<名前>.ino`（入口は同じ場所の `README.md`）。
+  03 の床で走らせるファームは `trials/03-mobile-base/firmware/m_drive/m_drive.ino`（入口は `trials/03-mobile-base/firmware/README.md`。名前の頭の文字は 01 の a〜l の続き）。
 - Arduino IDE 2（winget で入れた。`%LOCALAPPDATA%\Microsoft\WinGet\Packages\ArduinoSA.IDE.stable_*\`）、ボードは
   `esp32-bluepad32:esp32:esp32`（esp32_bluepad32 4.1.0 の ESP32 Dev Module。arduino-esp32 2.0 系 / ESP-IDF 4.4 の API で書く）。
 - 渡す前に、IDE に入っている `resources\app\lib\backend\resources\arduino-cli.exe` を
   `--config-file %USERPROFILE%\.arduinoIDE\arduino-cli.yaml` 付きで使い、ビルドが通ることを確かめる。出力は一時フォルダへ。
 - 書き込みは持ち主が IDE で行う。モータにつながる GPIO（19・23・21・25・22・26）を動かすのは
-  f_bench・g_teleop・i_bench・k_teleop だけ。
+  f_bench・g_teleop・i_bench・k_teleop・m_drive だけ。
 
 ## 駆動ベース（03）
 

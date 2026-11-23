@@ -22,6 +22,8 @@ ESP32 に書き込むプログラム。結果は [notes.md](../notes.md) に書�
 
 A〜D・h_vbat・l_led はモータにつながる GPIO（19・23・21・25・22・26）に触らない。モータを動かすのは f_bench・g_teleop・i_bench・k_teleop だけ。
 
+03 の床で走らせるファーム（m_drive。k_teleop を土台に、3輪オムニの計算・低電圧保護・計測モードを足したもの）は [03 の firmware/](../../03-mobile-base/firmware/README.md) に置いた。
+
 ## 環境
 
 - Arduino IDE 2.3.10（スタートメニューの「Arduino IDE」）

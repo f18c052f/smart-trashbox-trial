@@ -1,0 +1,1299 @@
+// m_drive: 03 の駆動ベースを床で走らせるファーム。
+//   走行モード: DualSense で3輪オムニを手で走らせる（前後左右・斜め、その場で回る）。
+//   計測モード: 止まった所から、決まった強さを 0.4 / 0.6 / 0.9 秒出して止め、動いた距離（エンコーダ）と電池の電圧を記録する。
+// 01 の k_teleop（段階3で合格）を土台にし、止める仕組みはそのまま引き継いだ。足したもの: 3輪オムニの計算、オドメトリ、
+// 電池の低電圧保護と PWM の上限、計測モード、Flash（LittleFS）への記録。
+// 計画と使い方: trials/03-mobile-base/firmware/README.md、ブレッドボードで確かめる手順: bench-procedure.md
+// ボード: esp32_bluepad32 の ESP32 Dev Module（01 と同じ。Flash Size 4MB、Partition Scheme は Default のまま）
+// シリアルモニタ: 115200 bps、行末は「改行」
+//
+// 操作（DualSense）:
+//   オプション      走行モード ⇔ 計測モード（全部止め、スティックを中央に戻すまで出さない）
+//   L1              デッドマン。押しているあいだだけ動く
+//   十字キーの上下  走行の上限 / 計測の強さを 30 → 50 → 70 → 100% と切り替える（プレイヤー LED の数 1〜4）
+//   走行モード:
+//     左スティック  動く向きと速さ（上 = 前 = 奥、+Y）。右スティックの左右: その場で回る（左 = 左回り）
+//     □  オドメトリを 0 にする   △  いまの位置を記録する（どちらも出力が 0 のときだけ）
+//   計測モード:
+//     L1 を押し、左スティックを前・後・右・左のどれかへ 7 割以上倒したまま、□ 0.4 秒 / △ 0.6 秒 / ○ 0.9 秒
+//     → その向きに強さをいきなり出し、時間がたったらブレーキ 0.5 秒 → 惰性。途中で L1 を離すと、すぐブレーキ
+//
+// 止める仕組み（k_teleop と同じ。どれも全部の輪の出力をすぐ 0 にする）:
+//   L1 を離す、指令ウォッチドッグ、DualSense が切れる、ロック保護、向きの見張り、シリアルの s。足したもの: 電池切れ（低電圧保護）。
+//   L1 を離したとき以外は、スティックを中央に戻すまで出さない。書き込み・リセットの直後、つないだ直後、12V が来た直後、
+//   モードを切り替えたとき、計測で 1 回走ったあとも同じ。
+//
+// ライトバー: 緑 走行で出せる / 青 計測で出せる / 赤 スティックを中央に戻すのを待つ / 白 12V が無い / 紫 電池が少ない・電池切れ
+// 振動: 強く 0.3 秒 = 止める仕組みが働いた、2 回 = 電池の注意、1 回 = 切り替え・受け付けた・計測の終わり、短く弱く = 受け付けない
+//
+// シリアルから送る文字:
+//   s 止める / w DualSense の値を 1 秒読まない（ウォッチドッグの試験） / r count とオドメトリを 0 に
+//   d 記録（計測の結果・位置・出来事） / a 記録を全部（10ms ごとの行も） / e 記録を消す（2 回） / h 説明
+//
+// モータにつながる GPIO（19・23・21・25・22・26）を動かす。GPIO27（LED のテープ）には触らない（R17 で L のまま）。
+
+#include <Bluepad32.h>
+#include <FS.h>
+#include <LittleFS.h>
+#include <Preferences.h>
+#include <driver/pcnt.h>
+#include <math.h>
+
+// ======== 測って直す値 ========
+
+// エンコーダの A相（輪ごと。k_teleop と同じ表）。正転（軸側から見て時計回り）で count が増えたら true（黄が A相）
+const bool YELLOW_IS_A[3] = {true, true, true};
+
+// 輪の向き（中心から見た角度。X が右、Y が前 = 奥、左回りが +）。plan.md の配置。組んでから測って直す
+const float WHEEL_DEG[3] = {330.0f, 90.0f, 210.0f};  // 輪0 右手前、輪1 奥、輪2 左手前
+const float ROBOT_R_MM = 115.0f;                     // 中心 → ホイールの中心面
+const float WHEEL_D_MM = 56.0f;                      // ホイールの径（採寸 L）。床で巻尺と比べて実効径に直す
+const float COUNTS_PER_REV = 836.0f;                 // 出力軸 1 回転のカウント（4 逓倍。11 × 19 × 4 の目安）。10 回転を数えて直す
+
+// ---- 電池（README の「電池の低電圧保護」） ----
+// 段階2の H-1 の式（この ESP32 と R1・R2 の組み合わせのもの）: 電池の電圧 [V] = VBAT_K × pinmV ÷ 1000 + VBAT_B
+const float VBAT_K = 5.472f;
+const float VBAT_B = -0.090f;
+const float VBAT_ON_V = 8.0f;          // これ以上なら 12V が来ている
+const float START_V = 11.1f;           // 12V が来たとき、これ未満なら始めない（1 セル 3.7V）
+const float WARN_V = 10.5f;            // 出しているあいだ、これ未満が LV_HOLD_MS 続いたら注意（1 セル 3.5V）
+const float CUT_V = 10.0f;             // 出しているあいだ、これ未満が LV_HOLD_MS 続いたら電池切れ（1 セル 3.33V）
+const uint32_t LV_HOLD_MS = 2000;      // 注意・電池切れの時間判定
+const uint32_t LV_AFTER_MS = 3000;     // 止めてからこの時間までは判定を続ける
+const uint32_t V_ON_MS = 1000;         // 12V が来てから・11.1V 以上になってから、これだけ続いたら判定する
+const float V_TAU_MS = 500.0f;         // 移動平均の時定数
+const uint32_t V_SAMPLE_MS = 10;       // 電圧を読む間隔
+const float PWM_REF_V = 12.0f;         // PWM の上限: 電圧がこれより高いと、デューティに PWM_REF_V ÷ 電圧 を掛ける
+const uint32_t WARN_REPEAT_MS = 30000; // 注意の振動をくり返す間隔
+
+// ---- 操作 ----
+const int STICK_DEADZONE = 40;                            // 中央から ±40（約 8%）は 0。スティックは -512〜511
+const int PRESETS[4] = {300, 500, 700, 1000};             // 上限・強さ（‰）
+const uint8_t PRESET_LEDS[4] = {0x01, 0x03, 0x07, 0x0f};  // プレイヤー LED（1〜4 個）
+const float ROT_SCALE = 0.5f;                             // 右スティックをいっぱいに倒すと、3 輪とも上限の半分
+const float DIR_MIN = 0.7f;                               // 計測: スティックをこれ以上倒した向きに走る
+
+// ---- 止める仕組み（k_teleop と同じ） ----
+const uint32_t WATCHDOG_MS = 250;   // DualSense の値がこれより長く届かなければ止める
+const uint32_t MUTE_MS = 1000;      // w を送ったとき、値を読まない時間
+const uint32_t STOP_WAIT_MS = 500;  // 向きを変える前に、出力 0 のまま待つ時間
+const int32_t STOP_CPS = 20;        // エンコーダがこれより遅ければ止まっている
+const int LOCK_DUTY = 200;          // ロック保護: これ（‰）以上を出していて
+const int32_t LOCK_CPS = 20;        //   エンコーダがこれより遅い状態が
+const uint32_t LOCK_MS = 1000;      //   これだけ続いたら止める
+const int32_t REVERSE_CPS = 100;    // 向きの見張り: 出している向きと逆にこれより速く回る状態が
+const uint32_t REVERSE_MS = 300;    //   これだけ続いたら止める
+
+// ---- 計測 ----
+const uint32_t RUN_T_MS[3] = {400, 600, 900};  // □ △ ○
+const uint32_t BRAKE_MS = 500;                 // 出し終えてからブレーキをかける時間
+const uint32_t TAIL_MS = 1000;                 // ブレーキを始めてから記録を終えるまで（ブレーキ 0.5 秒 ＋ 惰性 0.5 秒）
+const uint32_t SAMPLE_MS = 10;                 // 記録の間隔
+const int MAX_SAMPLES = 220;                   // 0.9 秒 ＋ 1.0 秒 ÷ 10ms = 190 に余裕
+
+// ---- ピン ----
+const int VBAT_PIN = 32;  // VBAT_SENSE（ADC1）
+const int LED_PIN = 2;    // ESP32 の青い LED。計測で出しているあいだだけ点ける（動画の目印）
+
+// ---- PWM（k_teleop と同じ） ----
+const uint32_t PWM_FREQ = 20000;               // 20kHz（耳に聞こえない）
+const uint8_t PWM_BITS = 10;
+const uint32_t PWM_MAX = (1 << PWM_BITS) - 1;  // 1023。ledcWrite はこの値のとき H のままにする
+
+// ---- エンコーダ（k_teleop と同じ。4逓倍、A が B より先に変わる向きで増える） ----
+const int16_t LIMIT = 30000;
+
+// ---- 記録 ----
+const char* LOG_PATH = "/log.csv";
+const size_t FS_MARGIN = 32768;  // Flash の空きがこれを切ったら書かない
+
+// ======== 輪 ========
+
+struct Wheel {
+  int in1Pin;     // ドライバの IN1（正転）
+  int in2Pin;     // ドライバの IN2（逆転）
+  int chIn1;      // PWM のチャネル
+  int chIn2;
+  int yellowPin;  // エンコーダの黄（R10・R12・R14 経由）
+  int greenPin;   // エンコーダの緑（R11・R13・R15 経由）
+  pcnt_unit_t unit;
+  // エンコーダ
+  int16_t lastRaw;
+  int32_t total;
+  int32_t lastTotal;
+  int32_t cps;
+  int32_t odoLast;  // オドメトリで最後に使った total
+  // 出力
+  int dir;               // +1 正転、−1 逆転
+  int out;               // 出している強さ（0〜1000、‰）
+  bool braking;          // ブレーキ（IN1・IN2 とも H）をかけているか
+  uint32_t lastNonZero;  // 出力（かブレーキ）が最後に 0 でなかった時刻
+  uint32_t lockSince;    // ロックの条件が始まった時刻（0 は条件が無い）
+  uint32_t reverseSince;
+  bool waitingDir;  // 向きを変えるのを待っているか
+};
+
+Wheel wheels[3] = {
+    {19, 23, 0, 1, 4, 13, PCNT_UNIT_0, 0, 0, 0, 0, 0, +1, 0, false, 0, 0, 0, false},   // 輪0: U1・M0
+    {21, 25, 2, 3, 14, 16, PCNT_UNIT_1, 0, 0, 0, 0, 0, +1, 0, false, 0, 0, 0, false},  // 輪1: U2・M1
+    {22, 26, 4, 5, 17, 18, PCNT_UNIT_2, 0, 0, 0, 0, 0, +1, 0, false, 0, 0, 0, false},  // 輪2: U3・M2
+};
+
+float SN[3], CS[3];  // 輪の向きの sin・cos
+float MINV[3][3];    // 3 輪の周速 → 機体の動き（右、前、R × 回った角度）
+float mmPerCount = 0;
+
+// ======== DualSense ========
+
+ControllerPtr pad = nullptr;
+bool haveData = false;   // つないでから値が一度でも届いたか
+uint32_t lastData = 0;   // 最後に値が届いた時刻
+uint32_t muteUntil = 0;  // w を送ったとき、この時刻まで値を読まない
+bool muting = false;
+float sx = 0, sy = 0, rot = 0;  // 左スティック（右・前、−1〜1）、右スティック（左回りが +）
+bool l1 = false;
+uint16_t lastBtn = 0xffff, lastMisc = 0xffff;
+uint8_t lastDpad = 0xff;
+uint32_t gapThisWindow = 0;
+uint32_t maxGap = 0;
+uint32_t lastColor = 0xffffffff;
+int rumbleLeft = 0;
+uint32_t rumbleNext = 0;
+
+// ======== 状態 ========
+
+enum Mode { MODE_DRIVE = 0, MODE_MEASURE = 1 };
+Mode mode = MODE_DRIVE;
+int presetIdx[2] = {0, 0};  // [走行の上限, 計測の強さ]
+bool ready = false;         // スティックを中央に戻したか（出してよいか）
+uint32_t lastStep = 0;
+int pendingStart = -1;      // 計測: 押されたボタン（0 □、1 △、2 ○）
+
+// 電池
+enum Pwr { PWR_NO12V, PWR_LOW, PWR_OK };
+Pwr pwr = PWR_NO12V;
+float vInst = 0, vFilt = 0;  // 1 回の読み（4 回の平均）と、移動平均 [V]
+bool vInit = false;
+uint32_t lastVSample = 0;
+bool warned = false, cut = false;
+uint32_t onSince = 0, startOkSince = 0, warnSince = 0, cutSince = 0, lastWarnRumble = 0, lastOutputMs = 0;
+float pwmScale = 1.0f;
+
+// オドメトリ
+struct Pose {
+  float x, y, th, path;  // 右 mm、前 mm、回った角度 rad（左回りが +）、道のりの長さ mm
+};
+Pose odo = {0, 0, 0, 0};
+float vMinDrive = 99.0f;  // □ で 0 にしてから、出しているあいだにいちばん下がった電圧
+
+// 計測
+enum RunPhase { RUN_IDLE = 0, RUN_OUT = 1, RUN_BRAKE = 2, RUN_TAIL = 3 };
+RunPhase runPhase = RUN_IDLE;
+const char* DIR_NAME[4] = {"前", "後", "右", "左"};
+const char DIR_CODE[4] = {'F', 'B', 'R', 'L'};
+const float DIR_X[4] = {0, 0, 1, -1};
+const float DIR_Y[4] = {1, -1, 0, 0};
+uint32_t runNo = 0;
+int runDir = 0;
+uint32_t runT = 0;
+int runLevel = 0;
+uint32_t runStart = 0, brakeStart = 0, tailEnd = 0, runTActual = 0, lastSampleMs = 0;
+int32_t runBase[3];
+int32_t cT[3];
+Pose runPose, poseT;
+bool tCaptured = false;
+const char* runResult = nullptr;
+float vRest = 0, vMinRun = 0;
+
+struct Sample {
+  uint16_t t;   // 始めてから ms
+  uint8_t ph;   // 1 出している、2 ブレーキ、3 惰性
+  uint16_t cv;  // 電圧 × 100
+  int32_t c[3];
+};
+Sample samples[MAX_SAMPLES];
+int nSamples = 0;
+
+// 記録
+bool fsOk = false, logFull = false, bootHeaderDone = false;
+uint32_t bootNo = 0;
+uint32_t markNo = 0;
+uint32_t eraseArmedUntil = 0;
+const int EVQ_MAX = 8;
+char evq[EVQ_MAX][96];
+int evqN = 0;
+
+// ======== 出力 ========
+
+// 向きと強さ（0〜1000）を、その輪の IN1・IN2 に出す。使わない側を先に L にする。PWM の上限を掛ける
+void applyOutput(const Wheel& w, int d, int permille) {
+  uint32_t duty = (uint32_t)lroundf(permille * pwmScale * PWM_MAX / 1000.0f);  // 1000 → 1023（H のまま）
+  if (duty > PWM_MAX) duty = PWM_MAX;
+  if (d > 0) {
+    ledcWrite(w.chIn2, 0);
+    ledcWrite(w.chIn1, duty);
+  } else {
+    ledcWrite(w.chIn1, 0);
+    ledcWrite(w.chIn2, duty);
+  }
+}
+
+// ブレーキ: IN1・IN2 とも H（モータの端子どうしをつなぐ。回生で VM を押し上げない）
+void applyBrake(const Wheel& w) {
+  ledcWrite(w.chIn1, PWM_MAX);
+  ledcWrite(w.chIn2, PWM_MAX);
+}
+
+bool anyOutput() {
+  for (int k = 0; k < 3; k++) {
+    if (wheels[k].out > 0 || wheels[k].braking) return true;
+  }
+  return false;
+}
+
+bool canOutput() { return pwr == PWR_OK && !cut; }
+
+// Flash に書いてよいか（出力が 0 で、計測の途中でない）
+bool safeToWrite() { return !anyOutput() && runPhase == RUN_IDLE; }
+
+// ======== DualSense の合図 ========
+
+void updateLightbar() {
+  if (!pad) return;
+  uint32_t c;
+  if (pwr == PWR_NO12V) {
+    c = 0x505050;  // 白
+  } else if (pwr == PWR_LOW || cut) {
+    c = 0xa000ff;  // 紫
+  } else if (!ready) {
+    c = 0xff0000;  // 赤
+  } else if (mode == MODE_DRIVE) {
+    c = 0x00ff00;  // 緑
+  } else {
+    c = 0x0000ff;  // 青
+  }
+  if (c != lastColor) {
+    pad->setColorLED((c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff);
+    lastColor = c;
+  }
+}
+
+void updatePlayerLeds() {
+  if (pad) pad->setPlayerLEDs(PRESET_LEDS[presetIdx[mode]]);
+}
+
+void rumblePulses(int n) {
+  rumbleLeft = n;
+  rumbleNext = millis();
+}
+
+void rumbleStrong() {
+  rumbleLeft = 0;
+  if (pad) pad->playDualRumble(0, 300, 0xff, 0xff);
+}
+
+void buzz() {
+  rumbleLeft = 0;
+  if (pad) pad->playDualRumble(0, 70, 0x40, 0x40);
+}
+
+void serviceRumble(uint32_t now) {
+  if (!pad || rumbleLeft <= 0 || (int32_t)(now - rumbleNext) < 0) return;
+  pad->playDualRumble(0, 120, 0x90, 0x90);
+  rumbleLeft--;
+  rumbleNext = now + 300;
+}
+
+// ======== 記録（Flash） ========
+
+// 書き足すファイルを開く。起動して最初のときは、計算に使った値の行（B）を先に書く。空きが足りなければ開かない
+File openLog(size_t need) {
+  if (!fsOk) return File();
+  if (LittleFS.usedBytes() + need + FS_MARGIN > LittleFS.totalBytes()) {
+    if (!logFull) Serial.println("記録の場所がいっぱい。書かない（d で読み出してから e で消す）");
+    logFull = true;
+    return File();
+  }
+  File f = LittleFS.open(LOG_PATH, FILE_APPEND);
+  if (!f) {
+    Serial.println("記録のファイルを開けない");
+    return File();
+  }
+  if (!bootHeaderDone) {
+    f.printf("B,%lu,%.1f,%.2f,%.1f,%.1f,%.1f,%.1f,%.2f,%.2f,%.2f\n", (unsigned long)bootNo, COUNTS_PER_REV, WHEEL_D_MM,
+             ROBOT_R_MM, WHEEL_DEG[0], WHEEL_DEG[1], WHEEL_DEG[2], START_V, WARN_V, CUT_V);
+    bootHeaderDone = true;
+  }
+  return f;
+}
+
+// 出来事（止める仕組み・電池）を、Flash に書ける時まで取っておく
+void queueEvent(const char* code) {
+  if (evqN >= EVQ_MAX) return;
+  snprintf(evq[evqN++], sizeof(evq[0]), "E,%lu,%.1f,%s,%.2f\n", (unsigned long)bootNo, millis() / 1000.0f, code, vFilt);
+}
+
+void flushEvents() {
+  if (evqN == 0 || !safeToWrite()) return;
+  File f = openLog(evqN * sizeof(evq[0]));
+  if (f) {
+    for (int i = 0; i < evqN; i++) f.print(evq[i]);
+    f.close();
+  }
+  evqN = 0;
+}
+
+void printLegend() {
+  Serial.println("記録の行の見方（距離 mm、角度は度で左回りが +、電圧 V）:");
+  Serial.println("  B,起動の番号,1回転のカウント,ホイールの径,R,輪0の角度,輪1,輪2,始めない電圧,注意,電池切れ");
+  Serial.println("  R,起動,計測の番号,始めた時刻s,向き(F前 B後 R右 L左),T ms,出した時間ms,強さ%,結果(done 完了 / l1 L1で中断 / stop 止める仕組みで中断),"
+                 "走る前の電圧,いちばん下の電圧,T の時点の 右,前,回転,止まった所の 右,前,回転,T の時点の count 輪0,輪1,輪2,止まった所の count 輪0,輪1,輪2");
+  Serial.println("  P,起動,計測の番号,始めてからms,count 輪0,輪1,輪2,電圧,段(1 出している 2 ブレーキ 3 惰性)");
+  Serial.println("  M,起動,記録の番号,時刻s,右,前,回転,道のりの長さ,いちばん下の電圧（□ で 0 にしてから）");
+  Serial.println("  E,起動,時刻s,出来事(watchdog disconnect lock0〜2 reverse0〜2 serial_s warn cut),電圧");
+}
+
+void dumpLog(bool all) {
+  if (!fsOk) {
+    Serial.println("Flash の記録が使えない");
+    return;
+  }
+  if (!safeToWrite()) {
+    Serial.println("止まってから読む");
+    return;
+  }
+  setReady(false);  // 読み出しのあいだは DualSense の値を読まないので、出さない
+  File f = LittleFS.open(LOG_PATH, FILE_READ);
+  if (!f) {
+    Serial.println("記録はまだ無い");
+    return;
+  }
+  printLegend();
+  Serial.println("---- 記録ここから ----");
+  char line[200];
+  while (f.available()) {
+    size_t n = f.readBytesUntil('\n', line, sizeof(line) - 1);
+    line[n] = 0;
+    if (all || line[0] != 'P') Serial.println(line);
+  }
+  f.close();
+  Serial.println("---- 記録ここまで ----");
+  Serial.printf("Flash: 使っている %u / %u バイト\n", (unsigned)LittleFS.usedBytes(), (unsigned)LittleFS.totalBytes());
+}
+
+void eraseLog(uint32_t now) {
+  if (eraseArmedUntil == 0 || (int32_t)(now - eraseArmedUntil) > 0) {
+    eraseArmedUntil = now + 5000;
+    Serial.println("記録を消すなら、5 秒以内にもう一度 e を送る");
+    return;
+  }
+  eraseArmedUntil = 0;
+  if (!fsOk) return;
+  if (!safeToWrite()) {
+    Serial.println("止まってから消す");
+    return;
+  }
+  LittleFS.remove(LOG_PATH);
+  bootHeaderDone = false;
+  logFull = false;
+  Serial.println("記録を消した");
+}
+
+// ======== エンコーダ（k_teleop と同じ） ========
+
+void setupEncoder(int k) {
+  Wheel& w = wheels[k];
+  int a = YELLOW_IS_A[k] ? w.yellowPin : w.greenPin;
+  int b = YELLOW_IS_A[k] ? w.greenPin : w.yellowPin;
+
+  pcnt_config_t ch0 = {};
+  ch0.pulse_gpio_num = a;
+  ch0.ctrl_gpio_num = b;
+  ch0.lctrl_mode = PCNT_MODE_REVERSE;
+  ch0.hctrl_mode = PCNT_MODE_KEEP;
+  ch0.pos_mode = PCNT_COUNT_DEC;
+  ch0.neg_mode = PCNT_COUNT_INC;
+  ch0.counter_h_lim = LIMIT;
+  ch0.counter_l_lim = -LIMIT;
+  ch0.unit = w.unit;
+  ch0.channel = PCNT_CHANNEL_0;
+  pcnt_unit_config(&ch0);
+
+  pcnt_config_t ch1 = ch0;
+  ch1.pulse_gpio_num = b;
+  ch1.ctrl_gpio_num = a;
+  ch1.pos_mode = PCNT_COUNT_INC;
+  ch1.neg_mode = PCNT_COUNT_DEC;
+  ch1.channel = PCNT_CHANNEL_1;
+  pcnt_unit_config(&ch1);
+
+  gpio_pullup_en((gpio_num_t)a);
+  gpio_pullup_en((gpio_num_t)b);
+
+  pcnt_set_filter_value(w.unit, 1000);  // 12.5µs より短いひげを無視する
+  pcnt_filter_enable(w.unit);
+
+  pcnt_counter_pause(w.unit);
+  pcnt_counter_clear(w.unit);
+  pcnt_counter_resume(w.unit);
+}
+
+void updateEncoder(Wheel& w) {
+  int16_t raw = 0;
+  pcnt_get_counter_value(w.unit, &raw);
+  int32_t d = (int32_t)raw - w.lastRaw;
+  if (d < -LIMIT / 2) d += LIMIT;
+  if (d > LIMIT / 2) d -= LIMIT;
+  w.total += d;
+  w.lastRaw = raw;
+}
+
+// ======== 3輪オムニの計算 ========
+
+// 機体の動き（右 vx、前 vy、どちらも −1〜1 のスティックの量。rot は左回りが +）から、3 輪の強さ（−1〜1。+ が正転）を出す。
+// 輪 i の周速 = −sin(θi)·vx + cos(θi)·vy + R·ω（legacy-code.md）。並進は、倒した量のぶん、いちばん速い輪が 1 になるように合わせる。
+// 回転を足して 1 を超える輪があれば、3 輪を同じ比率で縮める（向きを保つ）
+void bodyToWheels(float vx, float vy, float r, float w[3]) {
+  float t[3];
+  float tmax = 0;
+  for (int k = 0; k < 3; k++) {
+    t[k] = -SN[k] * vx + CS[k] * vy;
+    tmax = fmaxf(tmax, fabsf(t[k]));
+  }
+  float m = sqrtf(vx * vx + vy * vy);
+  if (m > 1) m = 1;
+  float wmax = 0;
+  for (int k = 0; k < 3; k++) {
+    float tt = (tmax > 1e-4f) ? t[k] * m / tmax : 0;
+    w[k] = tt + ROT_SCALE * r;
+    wmax = fmaxf(wmax, fabsf(w[k]));
+  }
+  if (wmax > 1) {
+    for (int k = 0; k < 3; k++) w[k] /= wmax;
+  }
+}
+
+// 3 輪の周速 → 機体の動き の行列（周速 = M × (右, 前, R·回転) の M の逆行列）
+void computeMinv() {
+  float m[3][3];
+  for (int k = 0; k < 3; k++) {
+    float a = WHEEL_DEG[k] * (float)M_PI / 180.0f;
+    SN[k] = sinf(a);
+    CS[k] = cosf(a);
+    m[k][0] = -SN[k];
+    m[k][1] = CS[k];
+    m[k][2] = 1.0f;
+  }
+  float det = m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
+              m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+  MINV[0][0] = (m[1][1] * m[2][2] - m[1][2] * m[2][1]) / det;
+  MINV[0][1] = (m[0][2] * m[2][1] - m[0][1] * m[2][2]) / det;
+  MINV[0][2] = (m[0][1] * m[1][2] - m[0][2] * m[1][1]) / det;
+  MINV[1][0] = (m[1][2] * m[2][0] - m[1][0] * m[2][2]) / det;
+  MINV[1][1] = (m[0][0] * m[2][2] - m[0][2] * m[2][0]) / det;
+  MINV[1][2] = (m[0][2] * m[1][0] - m[0][0] * m[1][2]) / det;
+  MINV[2][0] = (m[1][0] * m[2][1] - m[1][1] * m[2][0]) / det;
+  MINV[2][1] = (m[0][1] * m[2][0] - m[0][0] * m[2][1]) / det;
+  MINV[2][2] = (m[0][0] * m[1][1] - m[0][1] * m[1][0]) / det;
+  mmPerCount = (float)M_PI * WHEEL_D_MM / COUNTS_PER_REV;
+}
+
+void integratePose(Pose& p, float dx, float dy, float dth) {
+  float a = p.th + dth / 2;
+  p.x += dx * cosf(a) - dy * sinf(a);
+  p.y += dx * sinf(a) + dy * cosf(a);
+  p.th += dth;
+  p.path += sqrtf(dx * dx + dy * dy);
+}
+
+// オドメトリ: 前の回からの 3 輪の count の変化を機体の動きに直して足す（□ で 0 にした所が原点、そのときの前が +Y）
+void odoUpdate() {
+  float s[3];
+  for (int k = 0; k < 3; k++) {
+    Wheel& w = wheels[k];
+    s[k] = (w.total - w.odoLast) * mmPerCount;
+    w.odoLast = w.total;
+  }
+  if (s[0] == 0 && s[1] == 0 && s[2] == 0) return;
+  float dx = MINV[0][0] * s[0] + MINV[0][1] * s[1] + MINV[0][2] * s[2];
+  float dy = MINV[1][0] * s[0] + MINV[1][1] * s[1] + MINV[1][2] * s[2];
+  float dth = (MINV[2][0] * s[0] + MINV[2][1] * s[1] + MINV[2][2] * s[2]) / ROBOT_R_MM;
+  integratePose(odo, dx, dy, dth);
+  if (runPhase != RUN_IDLE) integratePose(runPose, dx, dy, dth);
+}
+
+float deg(float rad) { return rad * 180.0f / (float)M_PI; }
+
+// ======== 止める ========
+
+void setReady(bool r) { ready = r; }
+
+void captureT(uint32_t now) {
+  if (tCaptured) return;
+  poseT = runPose;
+  for (int k = 0; k < 3; k++) cT[k] = wheels[k].total - runBase[k];
+  runTActual = now - runStart;
+  tCaptured = true;
+}
+
+// 全部の輪をすぐ止め（惰性）、スティックを中央に戻すまで出さない。計測の途中なら、記録だけ続けて終える
+void stopAll() {
+  uint32_t now = millis();
+  if (runPhase == RUN_OUT) {
+    captureT(now);
+    if (!runResult) runResult = "stop";
+  }
+  for (int k = 0; k < 3; k++) {
+    Wheel& w = wheels[k];
+    w.out = 0;
+    w.braking = false;
+    applyOutput(w, w.dir, 0);
+    w.lockSince = 0;
+    w.reverseSince = 0;
+    w.waitingDir = false;
+  }
+  if (runPhase == RUN_OUT || runPhase == RUN_BRAKE) {
+    runPhase = RUN_TAIL;
+    tailEnd = now + TAIL_MS;
+  }
+  digitalWrite(LED_PIN, LOW);
+  setReady(false);
+}
+
+void stopAndLatch(const char* why, bool rumble, const char* code) {
+  stopAll();
+  Serial.printf("止めた: %s。スティックを中央に戻すまで出さない\n", why);
+  if (rumble) rumbleStrong();
+  queueEvent(code);
+}
+
+// ======== 電池 ========
+
+float vbatFromMv(float mv) { return VBAT_K * mv / 1000.0f + VBAT_B; }
+
+void sampleVbat(uint32_t now) {
+  uint32_t sum = 0;
+  for (int i = 0; i < 4; i++) sum += analogReadMilliVolts(VBAT_PIN);
+  vInst = vbatFromMv(sum / 4.0f);
+  if (!vInit) {
+    vFilt = vInst;
+    vInit = true;
+  } else {
+    float dt = (float)(now - lastVSample);
+    vFilt += (vInst - vFilt) * dt / (V_TAU_MS + dt);
+  }
+  lastVSample = now;
+  pwmScale = (vFilt > PWM_REF_V) ? PWM_REF_V / vFilt : 1.0f;
+  if (anyOutput() && vInst < vMinDrive) vMinDrive = vInst;
+}
+
+void updatePower(uint32_t now) {
+  if (vFilt < VBAT_ON_V) {
+    onSince = 0;
+    if (pwr != PWR_NO12V) {
+      pwr = PWR_NO12V;
+      stopAll();
+      warned = false;
+      cut = false;
+      warnSince = cutSince = 0;
+      Serial.printf("12V が無い（%.2fV）。モータに出さない\n", vFilt);
+    }
+    return;
+  }
+  if (pwr == PWR_NO12V) {
+    if (onSince == 0) onSince = now;
+    if (now - onSince >= V_ON_MS) {
+      setReady(false);
+      if (vFilt >= START_V) {
+        pwr = PWR_OK;
+        Serial.printf("12V が来た: %.2fV。出せる（スティックを中央に戻してから）\n", vFilt);
+      } else {
+        pwr = PWR_LOW;
+        startOkSince = 0;
+        Serial.printf("12V が来た: %.2fV。電池が少ないので出さない（%.1fV 以上が 1 秒続けば出せる）\n", vFilt, START_V);
+      }
+    }
+    return;
+  }
+  if (pwr == PWR_LOW) {
+    if (vFilt >= START_V) {
+      if (startOkSince == 0) startOkSince = now;
+      if (now - startOkSince >= V_ON_MS) {
+        pwr = PWR_OK;
+        setReady(false);
+        Serial.printf("電圧が %.2fV になった。出せる（スティックを中央に戻してから）\n", vFilt);
+      }
+    } else {
+      startOkSince = 0;
+    }
+    return;
+  }
+  // PWR_OK: 出しているあいだと、止めてから LV_AFTER_MS までだけ判定する
+  if (cut) return;
+  bool judging = anyOutput() || (lastOutputMs != 0 && now - lastOutputMs <= LV_AFTER_MS);
+  if (!judging) {
+    warnSince = cutSince = 0;
+    return;
+  }
+  if (vFilt < CUT_V) {
+    if (cutSince == 0) cutSince = now;
+    if (now - cutSince >= LV_HOLD_MS) {
+      cut = true;
+      char why[160];  // 日本語は1文字 3 バイト
+      snprintf(why, sizeof(why), "電池切れ（%.2fV。%.1fV 未満が 2 秒）。入れ直すまで出さない", vFilt, CUT_V);
+      stopAndLatch(why, true, "cut");
+      return;
+    }
+  } else {
+    cutSince = 0;
+  }
+  if (!warned && vFilt < WARN_V) {
+    if (warnSince == 0) warnSince = now;
+    if (now - warnSince >= LV_HOLD_MS) {
+      warned = true;
+      lastWarnRumble = now;
+      rumblePulses(2);
+      queueEvent("warn");
+      Serial.printf("電池の注意: %.2fV（%.1fV 未満が 2 秒）。そろそろ終える\n", vFilt, WARN_V);
+    }
+  } else {
+    warnSince = 0;
+  }
+}
+
+// ======== DualSense ========
+
+void onConnected(ControllerPtr ctl) {
+  if (pad != nullptr) {
+    Serial.println("2台目は使わない");
+    return;
+  }
+  pad = ctl;
+  haveData = false;
+  lastData = millis();
+  gapThisWindow = 0;
+  maxGap = 0;
+  sx = sy = rot = 0;
+  l1 = false;
+  lastBtn = 0xffff;  // つないだときに押していたボタンは、離して押し直すまで受けない
+  lastMisc = 0xffff;
+  lastDpad = 0xff;
+  setReady(false);
+  lastColor = 0xffffffff;
+  updateLightbar();
+  updatePlayerLeds();
+  ctl->playDualRumble(0, 150, 0x80, 0x40);
+  Serial.printf("つながった: %s\n", ctl->getModelName().c_str());
+}
+
+void onDisconnected(ControllerPtr ctl) {
+  if (ctl != pad) return;
+  pad = nullptr;  // 先に外す（切れていくコントローラに指示を送らない）
+  l1 = false;
+  sx = sy = rot = 0;
+  rumbleLeft = 0;
+  stopAndLatch("DualSense が切れた", false, "disconnect");
+}
+
+float axisToUnit(int32_t v) {
+  int32_t a = abs(v);
+  if (a <= STICK_DEADZONE) return 0;
+  float m = (float)(a - STICK_DEADZONE) / (512 - STICK_DEADZONE);
+  if (m > 1) m = 1;
+  return v > 0 ? m : -m;
+}
+
+void readSticks() {
+  // 左スティック: 中央からの距離で不感帯をとる（向きは保つ）
+  float lx = (float)pad->axisX();
+  float ly = -(float)pad->axisY();  // 上が +
+  float mag = sqrtf(lx * lx + ly * ly);
+  if (mag <= STICK_DEADZONE) {
+    sx = sy = 0;
+  } else {
+    float m = (mag - STICK_DEADZONE) / (512 - STICK_DEADZONE);
+    if (m > 1) m = 1;
+    sx = lx / mag * m;
+    sy = ly / mag * m;
+  }
+  rot = -axisToUnit(pad->axisRX());  // 左に倒すと + （左回り）
+}
+
+bool sticksCentered() { return sx == 0 && sy == 0 && rot == 0; }
+
+void switchMode() {
+  mode = (mode == MODE_DRIVE) ? MODE_MEASURE : MODE_DRIVE;
+  stopAll();
+  updatePlayerLeds();
+  rumblePulses(1);
+  Serial.printf("%s にした（%s %d%%）。スティックを中央に戻すまで出さない\n", mode == MODE_DRIVE ? "走行モード" : "計測モード",
+                mode == MODE_DRIVE ? "上限" : "強さ", PRESETS[presetIdx[mode]] / 10);
+}
+
+void changePreset(int d) {
+  int& i = presetIdx[mode];
+  int ni = constrain(i + d, 0, 3);
+  if (ni == i) {
+    buzz();
+    return;
+  }
+  i = ni;
+  updatePlayerLeds();
+  rumblePulses(1);
+  Serial.printf("%s %d%%\n", mode == MODE_DRIVE ? "上限" : "強さ", PRESETS[i] / 10);
+}
+
+void resetOdo() {
+  if (anyOutput()) {
+    buzz();
+    Serial.println("□: 止まってから（L1 を離してから）");
+    return;
+  }
+  odo = {0, 0, 0, 0};
+  vMinDrive = 99.0f;
+  rumblePulses(1);
+  Serial.println("□: オドメトリを 0 にした（ここが出発点、いまの前が +Y）");
+}
+
+void writeMark(uint32_t now) {
+  if (anyOutput()) {
+    buzz();
+    Serial.println("△: 止まってから（L1 を離してから）");
+    return;
+  }
+  markNo++;
+  Serial.printf("記録 %lu: 右 %+.0f mm、前 %+.0f mm、回転 %+.1f°、道のり %.0f mm、いちばん下の電圧 %.2f V\n", (unsigned long)markNo,
+                odo.x, odo.y, deg(odo.th), odo.path, vMinDrive);
+  File f = openLog(128);
+  if (f) {
+    f.printf("M,%lu,%lu,%.1f,%.1f,%.1f,%.2f,%.1f,%.2f\n", (unsigned long)bootNo, (unsigned long)markNo, now / 1000.0f, odo.x,
+             odo.y, deg(odo.th), odo.path, vMinDrive);
+    f.close();
+    rumblePulses(1);
+  } else {
+    buzz();
+  }
+}
+
+void readPad(uint32_t now) {
+  if (!pad || !pad->isConnected() || !pad->hasData()) return;  // hasData は新しい値が届いたときだけ真
+  if (muting) return;                                         // w: 届いても読まない
+
+  uint32_t gap = now - lastData;
+  if (gap > gapThisWindow) gapThisWindow = gap;
+  lastData = now;
+  haveData = true;
+
+  readSticks();
+  l1 = pad->l1();
+
+  uint16_t btn = pad->buttons();
+  uint16_t pressed = btn & ~lastBtn;  // 押した瞬間だけ
+  lastBtn = btn;
+  uint16_t misc = pad->miscButtons();
+  uint16_t mpressed = misc & ~lastMisc;
+  lastMisc = misc;
+  uint8_t dp = pad->dpad();
+  uint8_t dpressed = dp & ~lastDpad;
+  lastDpad = dp;
+
+  if (runPhase != RUN_IDLE) return;  // 計測で走っているあいだは、ボタンを受けない（L1 だけ見る）
+
+  if (mpressed & MISC_BUTTON_START) {
+    switchMode();
+    return;
+  }
+  if (dpressed & DPAD_UP) changePreset(+1);
+  if (dpressed & DPAD_DOWN) changePreset(-1);
+  if (mode == MODE_DRIVE) {
+    if (pressed & BUTTON_X) resetOdo();     // □
+    if (pressed & BUTTON_Y) writeMark(now); // △
+  } else {
+    if (pressed & BUTTON_X) {
+      pendingStart = 0;  // □ 0.4 秒
+    } else if (pressed & BUTTON_Y) {
+      pendingStart = 1;  // △ 0.6 秒
+    } else if (pressed & BUTTON_B) {
+      pendingStart = 2;  // ○ 0.9 秒
+    }
+  }
+}
+
+// ======== 走行モード（k_teleop の 1輪ぶんの出し方と同じ） ========
+
+// 1輪ぶん: 出したい量（‰、符号つき。+ が正転）から、向きと強さを決めて出す
+void driveWheel(int k, int want, uint32_t now, int dt) {
+  Wheel& w = wheels[k];
+  int wantDir = (want > 0) ? +1 : (want < 0 ? -1 : 0);
+
+  int target = 0;
+  if (wantDir == 0) {
+    w.waitingDir = false;
+  } else if (wantDir == w.dir) {
+    w.waitingDir = false;
+    target = abs(want);
+  } else {
+    // 逆に回したい: 0 にして、止まるのを待ってから向きを変える
+    if (!w.waitingDir) {
+      w.waitingDir = true;
+      Serial.printf("輪%d 向きを変える: 止まるのを待つ\n", k);
+    }
+    if (w.out == 0 && now - w.lastNonZero >= STOP_WAIT_MS && abs(w.cps) < STOP_CPS) {
+      w.dir = wantDir;
+      w.waitingDir = false;
+      applyOutput(w, w.dir, 0);
+      target = abs(want);
+    }
+  }
+
+  // 強くするときは 1ms あたり 1‰（1 秒で 0→100%）、弱めるときはすぐ
+  if (target > w.out) {
+    w.out = min(target, w.out + dt);
+  } else {
+    w.out = target;
+  }
+  applyOutput(w, w.dir, w.out);
+  if (w.out > 0) w.lastNonZero = now;
+}
+
+// 0.1 秒ごと: 1輪ぶんのロック保護と向きの見張り。止めたら true
+bool checkWheel(int k, uint32_t now) {
+  Wheel& w = wheels[k];
+  char why[200];  // 日本語は1文字 3 バイト
+  char code[16];
+
+  // ロック保護: 出しているのに回らない
+  if (w.out >= LOCK_DUTY && abs(w.cps) < LOCK_CPS) {
+    if (w.lockSince == 0) w.lockSince = now;
+    if (now - w.lockSince >= LOCK_MS) {
+      snprintf(why, sizeof(why), "輪%d で、出しているのにエンコーダが回らない（軸が止められている、またはエンコーダが数えていない）", k);
+      snprintf(code, sizeof(code), "lock%d", k);
+      stopAndLatch(why, true, code);
+      return true;
+    }
+  } else {
+    w.lockSince = 0;
+  }
+
+  // 向きの見張り: 出している向きと逆に回っている
+  if (w.out >= LOCK_DUTY && w.dir * w.cps <= -REVERSE_CPS) {
+    if (w.reverseSince == 0) w.reverseSince = now;
+    if (now - w.reverseSince >= REVERSE_MS) {
+      snprintf(why, sizeof(why), "輪%d で、出している向きとエンコーダの向きが逆（YELLOW_IS_A か、モータの赤・白）", k);
+      snprintf(code, sizeof(code), "reverse%d", k);
+      stopAndLatch(why, true, code);
+      return true;
+    }
+  } else {
+    w.reverseSince = 0;
+  }
+  return false;
+}
+
+// ======== 計測モード ========
+
+bool wheelsAtRest(uint32_t now) {
+  for (int k = 0; k < 3; k++) {
+    const Wheel& w = wheels[k];
+    if (w.out != 0 || w.braking || abs(w.cps) >= STOP_CPS || now - w.lastNonZero < STOP_WAIT_MS) return false;
+  }
+  return true;
+}
+
+// 左スティックの向き（いちばん倒した軸）。倒しが足りなければ −1
+int stickDir() {
+  if (fabsf(sy) >= fabsf(sx)) {
+    if (fabsf(sy) < DIR_MIN) return -1;
+    return sy > 0 ? 0 : 1;  // 前・後
+  }
+  if (fabsf(sx) < DIR_MIN) return -1;
+  return sx > 0 ? 2 : 3;  // 右・左
+}
+
+void addSample(uint32_t now) {
+  if (vInst < vMinRun) vMinRun = vInst;
+  lastSampleMs = now;
+  if (nSamples >= MAX_SAMPLES) return;
+  Sample& s = samples[nSamples++];
+  s.t = (uint16_t)(now - runStart);
+  s.ph = (uint8_t)runPhase;
+  s.cv = (uint16_t)lroundf(fmaxf(vInst, 0) * 100);
+  for (int k = 0; k < 3; k++) s.c[k] = wheels[k].total - runBase[k];
+}
+
+void tryStartRun(int idx, uint32_t now, bool fresh) {
+  const char* why = nullptr;
+  int d = stickDir();
+  if (!canOutput()) {
+    why = "出せない状態（12V が無い、電池が少ない）";
+  } else if (!ready || !fresh) {
+    why = "スティックを中央に戻してから";
+  } else if (!l1) {
+    why = "L1 を押しながら";
+  } else if (d < 0) {
+    why = "左スティックを前・後・右・左のどれかへ 7 割以上倒したまま";
+  } else if (!wheelsAtRest(now)) {
+    why = "輪が止まってから";
+  }
+  if (why) {
+    Serial.printf("計測を始めない: %s\n", why);
+    buzz();
+    return;
+  }
+
+  runNo++;
+  runDir = d;
+  runT = RUN_T_MS[idx];
+  runLevel = PRESETS[presetIdx[MODE_MEASURE]];
+  runResult = nullptr;
+  tCaptured = false;
+  runPose = {0, 0, 0, 0};
+  nSamples = 0;
+  vRest = vFilt;
+  vMinRun = vInst;
+  for (int k = 0; k < 3; k++) runBase[k] = wheels[k].total;
+  runStart = now;
+  runPhase = RUN_OUT;
+
+  // 向きと強さを、上げ方をせずにいきなり出す
+  float t[3];
+  bodyToWheels(DIR_X[d], DIR_Y[d], 0, t);
+  for (int k = 0; k < 3; k++) {
+    Wheel& w = wheels[k];
+    int v = (int)lroundf(t[k] * runLevel);
+    w.waitingDir = false;
+    w.lockSince = 0;
+    w.reverseSince = 0;
+    if (v != 0) w.dir = (v > 0) ? +1 : -1;
+    w.out = abs(v);
+    applyOutput(w, w.dir, w.out);
+    if (w.out > 0) w.lastNonZero = now;
+  }
+  digitalWrite(LED_PIN, HIGH);
+  addSample(now);
+  Serial.printf("計測 %lu を始めた: %s %.1f 秒 強さ %d%%（輪0/輪1/輪2 = %d/%d/%d%%）\n", (unsigned long)runNo, DIR_NAME[d],
+                runT / 1000.0f, runLevel / 10, wheels[0].dir * wheels[0].out / 10, wheels[1].dir * wheels[1].out / 10,
+                wheels[2].dir * wheels[2].out / 10);
+}
+
+// 出し終える（時間がたった、または L1 を離した）: ブレーキをかける
+void endOutput(uint32_t now, const char* result) {
+  captureT(now);
+  runResult = result;
+  for (int k = 0; k < 3; k++) {
+    Wheel& w = wheels[k];
+    w.out = 0;
+    w.braking = true;
+    applyBrake(w);
+    w.lastNonZero = now;
+  }
+  brakeStart = now;
+  tailEnd = now + TAIL_MS;
+  runPhase = RUN_BRAKE;
+  digitalWrite(LED_PIN, LOW);
+  addSample(now);
+}
+
+const char* resultName(const char* r) {
+  if (!r) return "?";
+  if (strcmp(r, "done") == 0) return "完了";
+  if (strcmp(r, "l1") == 0) return "L1 を離して中断";
+  return "止める仕組みで中断";
+}
+
+void finishRun(uint32_t now) {
+  setReady(false);  // 書き込みのあいだ DualSense の値を読まないので、先に出せない状態にする
+  int32_t cE[3];
+  for (int k = 0; k < 3; k++) cE[k] = wheels[k].total - runBase[k];
+  Pose e = runPose;
+  if (!runResult) runResult = "stop";
+
+  Serial.printf("計測 %lu: %s %.1f 秒 強さ %d%%（%s）\n", (unsigned long)runNo, DIR_NAME[runDir], runT / 1000.0f, runLevel / 10,
+                resultName(runResult));
+  Serial.printf("  T の時点（%lu ms）: 前 %+.0f mm、右 %+.0f mm、回転 %+.1f°\n", (unsigned long)runTActual, poseT.y, poseT.x,
+                deg(poseT.th));
+  Serial.printf("  止まった所: 前 %+.0f mm、右 %+.0f mm、回転 %+.1f°\n", e.y, e.x, deg(e.th));
+  Serial.printf("  電圧: 走る前 %.2f V、いちばん下 %.2f V\n", vRest, vMinRun);
+
+  File f = openLog(256 + (size_t)nSamples * 56);
+  if (f) {
+    f.printf("R,%lu,%lu,%.1f,%c,%lu,%lu,%d,%s,%.2f,%.2f,%.1f,%.1f,%.2f,%.1f,%.1f,%.2f,%ld,%ld,%ld,%ld,%ld,%ld\n",
+             (unsigned long)bootNo, (unsigned long)runNo, runStart / 1000.0f, DIR_CODE[runDir], (unsigned long)runT,
+             (unsigned long)runTActual, runLevel / 10, runResult, vRest, vMinRun, poseT.x, poseT.y, deg(poseT.th), e.x, e.y,
+             deg(e.th), (long)cT[0], (long)cT[1], (long)cT[2], (long)cE[0], (long)cE[1], (long)cE[2]);
+    for (int i = 0; i < nSamples; i++) {
+      const Sample& s = samples[i];
+      f.printf("P,%lu,%lu,%u,%ld,%ld,%ld,%.2f,%u\n", (unsigned long)bootNo, (unsigned long)runNo, (unsigned)s.t, (long)s.c[0],
+               (long)s.c[1], (long)s.c[2], s.cv / 100.0f, (unsigned)s.ph);
+    }
+    f.close();
+    Serial.printf("  Flash に記録した（%d 行）\n", nSamples + 1);
+  }
+  runPhase = RUN_IDLE;
+  rumblePulses(1);
+}
+
+// 計測の途中の 1 回ぶん
+void runStep(uint32_t now) {
+  if (now - lastSampleMs >= SAMPLE_MS) addSample(now);
+  if (runPhase == RUN_OUT) {
+    if (!l1) {
+      endOutput(now, "l1");
+      Serial.println("L1 を離したので止めた");
+    } else if (now - runStart >= runT) {
+      endOutput(now, "done");
+    } else {
+      for (int k = 0; k < 3; k++) {
+        Wheel& w = wheels[k];
+        applyOutput(w, w.dir, w.out);  // 電圧が変わると PWM の上限が変わるので出し直す
+        if (w.out > 0) w.lastNonZero = now;
+      }
+    }
+  } else if (runPhase == RUN_BRAKE) {
+    for (int k = 0; k < 3; k++) wheels[k].lastNonZero = now;
+    if (now - brakeStart >= BRAKE_MS) {
+      for (int k = 0; k < 3; k++) {
+        Wheel& w = wheels[k];
+        w.braking = false;
+        applyOutput(w, w.dir, 0);  // IN1・IN2 とも L（惰性）
+        w.lastNonZero = now;
+      }
+      runPhase = RUN_TAIL;
+    }
+  } else if (runPhase == RUN_TAIL) {
+    if ((int32_t)(now - tailEnd) >= 0) finishRun(now);
+  }
+}
+
+// ======== シリアル ========
+
+void printHelp() {
+  Serial.println("DualSense: オプション = 走行 ⇔ 計測、L1 = デッドマン、十字キーの上下 = 上限・強さ（30/50/70/100%）");
+  Serial.println("  走行: 左スティック = 動く、右スティックの左右 = 回る、□ = オドメトリを 0、△ = 位置を記録");
+  Serial.println("  計測: L1 ＋ 左スティックを倒したまま □ 0.4 秒 / △ 0.6 秒 / ○ 0.9 秒");
+  Serial.println("シリアル: s 止める / w 値を 1 秒読まない / r count とオドメトリを 0 / d 記録 / a 記録を全部 / e 記録を消す（2 回） / h 説明");
+}
+
+void handleSerial(uint32_t now) {
+  while (Serial.available()) {
+    char c = Serial.read();
+    switch (c) {
+      case 's':
+      case 'S':
+        stopAndLatch("s を受けた", false, "serial_s");
+        break;
+      case 'w':
+      case 'W':
+        muting = true;
+        muteUntil = now + MUTE_MS;
+        Serial.println("w: DualSense の値を 1 秒読まない");
+        break;
+      case 'r':
+      case 'R':
+        if (runPhase != RUN_IDLE) {
+          Serial.println("r: 計測の途中なので受けない");
+          break;
+        }
+        for (int k = 0; k < 3; k++) {
+          wheels[k].total = 0;
+          wheels[k].lastTotal = 0;
+          wheels[k].odoLast = 0;
+        }
+        odo = {0, 0, 0, 0};
+        Serial.println("3輪の count とオドメトリを 0 に戻した");
+        break;
+      case 'd':
+        dumpLog(false);
+        break;
+      case 'a':
+        dumpLog(true);
+        break;
+      case 'e':
+        eraseLog(now);
+        break;
+      case 'h':
+        printHelp();
+        break;
+      default:
+        break;  // 改行など
+    }
+  }
+}
+
+const char* batName() {
+  if (pwr == PWR_NO12V) return "no12v";
+  if (pwr == PWR_LOW) return "low";
+  if (cut) return "cut";
+  if (warned) return "warn";
+  return "ok";
+}
+
+// ======== setup・loop ========
+
+void setup() {
+  Serial.begin(115200);
+  delay(500);
+
+  // 先に PWM を 0 で用意してからピンにつなぐ（つないだ瞬間に H が出ないように）。3輪ぶん
+  for (int k = 0; k < 3; k++) {
+    Wheel& w = wheels[k];
+    ledcSetup(w.chIn1, PWM_FREQ, PWM_BITS);
+    ledcSetup(w.chIn2, PWM_FREQ, PWM_BITS);
+    ledcWrite(w.chIn1, 0);
+    ledcWrite(w.chIn2, 0);
+    ledcAttachPin(w.in1Pin, w.chIn1);
+    ledcAttachPin(w.in2Pin, w.chIn2);
+  }
+  pinMode(LED_PIN, OUTPUT);
+  digitalWrite(LED_PIN, LOW);
+
+  for (int k = 0; k < 3; k++) setupEncoder(k);
+  computeMinv();
+
+  analogReadResolution(12);
+  analogSetPinAttenuation(VBAT_PIN, ADC_11db);  // 0〜約3.1V を読む設定（まっすぐ読めるのは約 2.45V まで）
+
+  Preferences prefs;
+  prefs.begin("m_drive", false);
+  bootNo = prefs.getUInt("boot", 0) + 1;
+  prefs.putUInt("boot", bootNo);
+  prefs.end();
+
+  fsOk = LittleFS.begin(true);  // 初めては Flash の記録の場所を作る（数秒かかる）
+
+  BP32.setup(&onConnected, &onDisconnected);
+  BP32.enableVirtualDevice(false);  // タッチパッドをマウスとして扱わない
+
+  Serial.printf("m_drive（起動 %lu 回目）: 3輪オムニの走行と計測。いまは走行モード、上限・強さは 30%%\n", (unsigned long)bootNo);
+  printHelp();
+  for (int k = 0; k < 3; k++) {
+    Serial.printf("輪%d: 向き %.0f°、エンコーダの A相 %s（GPIO%d）\n", k, WHEEL_DEG[k], YELLOW_IS_A[k] ? "黄" : "緑",
+                  YELLOW_IS_A[k] ? wheels[k].yellowPin : wheels[k].greenPin);
+  }
+  Serial.printf("R %.1f mm、ホイールの径 %.1f mm、1 回転 %.0f カウント（1 カウント %.3f mm）\n", ROBOT_R_MM, WHEEL_D_MM, COUNTS_PER_REV,
+                mmPerCount);
+  Serial.printf("電池: 始めない %.1fV 未満、注意 %.1fV、電池切れ %.1fV（出しているあいだ 2 秒）。PWM の上限 %.1fV 相当\n", START_V, WARN_V,
+                CUT_V, PWM_REF_V);
+  if (fsOk) {
+    Serial.printf("Flash の記録: 使っている %u / %u バイト\n", (unsigned)LittleFS.usedBytes(), (unsigned)LittleFS.totalBytes());
+  } else {
+    Serial.println("Flash の記録が使えない（記録しないで動く）");
+  }
+  Serial.println("DualSense の PS ボタンを押す（つながらなければ、クリエイト＋PS を長押ししてペアリング）");
+
+  uint32_t now = millis();
+  sampleVbat(now);
+  lastStep = now;
+}
+
+void loop() {
+  static uint32_t lastPrint = 0;
+  static uint32_t lastNag = 0;
+  static uint32_t gapWindowStart = 0;
+
+  BP32.update();
+  uint32_t now = millis();
+  for (int k = 0; k < 3; k++) updateEncoder(wheels[k]);
+  odoUpdate();
+
+  if (now - lastVSample >= V_SAMPLE_MS) {
+    sampleVbat(now);
+    updatePower(now);
+  }
+
+  if (muting && (int32_t)(now - muteUntil) >= 0) {
+    muting = false;
+    Serial.println("w: 値を読むのに戻した");
+  }
+  readPad(now);
+  handleSerial(now);
+
+  // 指令ウォッチドッグ: 最後に値が届いてからの時間だけを見る
+  bool fresh = (pad != nullptr) && haveData && (now - lastData <= WATCHDOG_MS);
+  if (pad && !fresh && ready) {
+    char why[128];  // 日本語は1文字 3 バイト
+    snprintf(why, sizeof(why), "ウォッチドッグ（DualSense の値が %lu ms 届かない）", (unsigned long)(now - lastData));
+    stopAndLatch(why, false, "watchdog");
+  }
+  if (!canOutput() && anyOutput() && runPhase == RUN_IDLE) stopAll();
+
+  // スティックを中央に戻したら出せるようにする
+  if (!ready && fresh && canOutput()) {
+    if (sticksCentered()) {
+      setReady(true);
+      Serial.println(mode == MODE_DRIVE ? "準備よし（走行: L1 を押しながら左スティックで走る）"
+                                        : "準備よし（計測: L1 ＋ 左スティックを倒したまま □ / △ / ○）");
+    } else if (now - lastNag >= 2000) {
+      Serial.println("スティックを中央に戻すまで出さない");
+      lastNag = now;
+    }
+  }
+
+  // 出す
+  int dt = (int)(now - lastStep);
+  lastStep = now;
+  if (runPhase != RUN_IDLE) {
+    runStep(now);
+  } else if (mode == MODE_DRIVE) {
+    float w[3] = {0, 0, 0};
+    bool go = ready && fresh && l1 && canOutput();
+    if (go) bodyToWheels(sx, sy, rot, w);
+    int maxP = PRESETS[presetIdx[MODE_DRIVE]];
+    for (int k = 0; k < 3; k++) driveWheel(k, go ? (int)lroundf(w[k] * maxP) : 0, now, dt);
+  } else {
+    for (int k = 0; k < 3; k++) driveWheel(k, 0, now, dt);
+    if (pendingStart >= 0) tryStartRun(pendingStart, now, fresh);
+  }
+  pendingStart = -1;
+  if (anyOutput()) lastOutputMs = now;
+
+  // 0.1 秒ごと: エンコーダの速さ、保護の判定、表示
+  if (now - lastPrint >= 100) {
+    int32_t span = (int32_t)(now - lastPrint);
+    for (int k = 0; k < 3; k++) {
+      Wheel& w = wheels[k];
+      w.cps = (w.total - w.lastTotal) * 1000 / span;
+      w.lastTotal = w.total;
+    }
+    lastPrint = now;
+
+    for (int k = 0; k < 3; k++) {
+      if (checkWheel(k, now)) break;  // 1つで止めたら、ほかは見なくてよい（全部止めた）
+    }
+
+    if (now - gapWindowStart >= 1000) {
+      maxGap = gapThisWindow;
+      gapThisWindow = 0;
+      gapWindowStart = now;
+    }
+
+    if (runPhase == RUN_IDLE) {  // 計測で走っているあいだは表示しない（時間を正確にするため）
+      if (pad) {
+        Serial.printf(
+            "mode:%s,L1:%d,stick:%d/%d/%d,%s:%d,duty:%d/%d/%d,count:%ld/%ld/%ld,cps:%ld/%ld/%ld,v:%.2f,bat:%s,lim:%d,gap:%lu,"
+            "ready:%d,odo:%.0f/%.0f/%.1f\n",
+            mode == MODE_DRIVE ? "drive" : "measure", l1 ? 1 : 0, (int)lroundf(sx * 100), (int)lroundf(sy * 100),
+            (int)lroundf(rot * 100), mode == MODE_DRIVE ? "max" : "level", PRESETS[presetIdx[mode]] / 10,
+            wheels[0].dir * wheels[0].out / 10, wheels[1].dir * wheels[1].out / 10, wheels[2].dir * wheels[2].out / 10,
+            (long)wheels[0].total, (long)wheels[1].total, (long)wheels[2].total, (long)wheels[0].cps, (long)wheels[1].cps,
+            (long)wheels[2].cps, vFilt, batName(), (int)lroundf(pwmScale * 100), (unsigned long)maxGap, ready ? 1 : 0, odo.x,
+            odo.y, deg(odo.th));
+      } else if (now - lastNag >= 1000) {
+        Serial.printf("（未接続）mode:%s,count:%ld/%ld/%ld,cps:%ld/%ld/%ld,v:%.2f,bat:%s,odo:%.0f/%.0f/%.1f\n",
+                      mode == MODE_DRIVE ? "drive" : "measure", (long)wheels[0].total, (long)wheels[1].total,
+                      (long)wheels[2].total, (long)wheels[0].cps, (long)wheels[1].cps, (long)wheels[2].cps, vFilt, batName(),
+                      odo.x, odo.y, deg(odo.th));
+        lastNag = now;
+      }
+    }
+  }
+
+  flushEvents();
+  if (warned && !cut && now - lastWarnRumble >= WARN_REPEAT_MS) {
+    rumblePulses(2);
+    lastWarnRumble = now;
+  }
+  serviceRumble(now);
+  updateLightbar();
+  delay(runPhase != RUN_IDLE ? 1 : 5);
+}
