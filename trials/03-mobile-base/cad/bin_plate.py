@@ -7,6 +7,7 @@
 
   - 止めの試し: ゴミ箱の板の対角の帯 2 本と、四隅の止めだけ（厚さ 3mm）。実物のゴミ箱を入れて、
     止めの位置と傾き（ゴミ箱の底の径とテーパー）を確かめる。1 隅だけでは向かい合う止めの間の距離が分からないので、四隅を刷る。
+    帯の間に、すきまゲージ（厚さの違う薄い板 8 枚。数字入り）を並べて一緒に刷る。止めとゴミ箱の間に差し込んで、すきまを読む。
   - 柱: 寝かせて刷る（層が柱の長さの向きに重なり、横から押されても層の間で折れにくい）。両端の近くに、横からナットを入れる穴。
   - ゴミ箱の板: 170mm の四角、厚さ 5mm。四隅に止めと、柱のねじの穴（頭を 1mm 沈める）。
 """
@@ -16,14 +17,15 @@ import sys
 from pathlib import Path
 
 from build123d import (
-    Axis, Box, BuildLine, BuildPart, BuildSketch, Compound, CounterBoreHole, Cylinder, ExportSVG,
-    LineType, Location, Locations, Mode, Plane, Polyline, Rectangle, RectangleRounded, Rot, insert,
+    Align, Axis, Box, BuildLine, BuildPart, BuildSketch, Compound, CounterBoreHole, Cylinder, ExportSVG,
+    LineType, Location, Locations, Mode, Plane, Polyline, Rectangle, RectangleRounded, Rot, Text, insert,
     chamfer, export_stl, extrude, make_face, revolve,
 )
 
 import params as P
 
 HERE = Path(__file__).parent
+FONT = "Meiryo"
 TAN = math.tan(math.radians(P.BIN_TAPER_DEG))
 HALF = P.PLATE_SIZE / 2
 STOP_R_IN0 = P.BIN_BOTTOM_R + P.STOP_GAP  # 止めの内側の面の、板の上の面での半径
@@ -44,11 +46,11 @@ def stop_sector(deg, r0, r1, n=24):
     return outer + inner
 
 
-def stop_cutter(z0):
-    """止めの内側を削る回転体: ゴミ箱の壁 ＋ すきま、上の端は面取り。z0 = ゴミ箱の底が載る面。"""
-    zl = P.STOP_H - P.STOP_LEAD
+def stop_cutter(z0, h):
+    """止めの内側を削る回転体: ゴミ箱の壁 ＋ すきま、上の端は面取り。z0 = ゴミ箱の底が載る面、h = 止めの高さ。"""
+    zl = h - P.STOP_LEAD
     rl = STOP_R_IN0 + zl * TAN
-    pts = [(0, z0), (STOP_R_IN0, z0), (rl, z0 + zl), (rl + P.STOP_LEAD + 1, z0 + P.STOP_H + 1), (0, z0 + P.STOP_H + 1)]
+    pts = [(0, z0), (STOP_R_IN0, z0), (rl, z0 + zl), (rl + P.STOP_LEAD + 1, z0 + h + 1), (0, z0 + h + 1)]
     with BuildPart() as c:
         with BuildSketch(Plane.XZ):
             with BuildLine():
@@ -77,7 +79,7 @@ def add_stops(z0, z_from, cutter, ring):
 
 def bin_plate():
     t = P.BIN_PLATE_T
-    cutter, ring = stop_cutter(t), stop_ring(t, t + P.STOP_H)
+    cutter, ring = stop_cutter(t, P.STOP_H), stop_ring(t, t + P.STOP_H)
     with BuildPart() as p:
         with BuildSketch():
             RectangleRounded(P.PLATE_SIZE, P.PLATE_SIZE, P.PLATE_CORNER_R)
@@ -91,7 +93,8 @@ def bin_plate():
 def stop_gauge():
     t = P.GAUGE_T
     reach = P.STOP_R_OUT - 2  # 帯の端は止めの中で終える
-    cutter, ring = stop_cutter(t), stop_ring(0.0, t + P.STOP_H)
+    # 止めの高さは GAUGE_STOP_H（本番より低い）。位置と傾きは本番と同じ
+    cutter, ring = stop_cutter(t, P.GAUGE_STOP_H), stop_ring(0.0, t + P.GAUGE_STOP_H)
     with BuildPart() as p:
         for a in (45, -45):
             with BuildSketch():
@@ -100,7 +103,32 @@ def stop_gauge():
             extrude(amount=t)
         # 止めは床（刷る台）から立てる（帯より広いので、帯の上に載せると宙に浮く）
         add_stops(t, 0.0, cutter, ring)
-    return p.part
+    return Compound(children=[p.part, *feelers()])
+
+
+def feeler_y(side):
+    """すきまゲージの板の、幅の中心の横の位置（2 枚並べるうちの side = ±1 の側）。"""
+    return side * (P.FEELER_SIDE_GAP / 2 + P.FEELER_W / 2)
+
+
+def feelers():
+    """すきまゲージ: 厚さ FEELERS の板を、帯の間（0°・90°・180°・270° の向き）に 2 枚ずつ寝かせて並べる。
+    外の端 FEELER_LABEL の所に、厚さの数字を浮き出しにする（ここは差し込まない）。"""
+    slots = [(a, s) for a in (0, 90, 180, 270) for s in (1, -1)]
+    out = []
+    for (a, s), th in zip(slots, P.FEELERS):
+        y = feeler_y(s)
+        with BuildPart() as f:
+            with BuildSketch():
+                with Locations(((P.FEELER_R0 + P.FEELER_R1) / 2, y)):
+                    Rectangle(P.FEELER_R1 - P.FEELER_R0, P.FEELER_W)
+            extrude(amount=th)
+            with BuildSketch(Plane.XY.offset(th)) as sk:
+                with Locations((P.FEELER_R1 - P.FEELER_LABEL / 2, y)):
+                    Text(f"{th:.1f}", P.FEELER_TEXT, font=FONT, align=(Align.CENTER, Align.CENTER))
+            extrude(sk.sketch, amount=P.FEELER_TEXT_H)
+        out.append(f.part.rotate(Axis.Z, a))
+    return out
 
 
 def nut_corner():
@@ -156,13 +184,31 @@ def check(parts):
     gap0 = STOP_R_IN0 - bin_r(0)
     gapl = STOP_R_IN0 + zl * TAN - bin_r(zl)
     top_land = P.STOP_R_OUT - (STOP_R_IN0 + zl * TAN + P.STOP_LEAD)
-    notes.append(f"止めとゴミ箱のすきま（参考値の Ø180・{P.BIN_TAPER_DEG}°で）: 下 {gap0:.2f}mm、面取りの下 {gapl:.2f}mm。"
+    notes.append(f"止めとゴミ箱のすきま（Ø{2 * P.BIN_BOTTOM_R:.1f}・{P.BIN_TAPER_DEG}°で）: 下 {gap0:.2f}mm、面取りの下 {gapl:.2f}mm。"
                  f"止めの内側の面は 板の上で中心から {STOP_R_IN0:.1f}mm（向かい合う止めの間 {2 * STOP_R_IN0:.1f}mm）")
     notes.append(f"止めの厚さ: 下 {P.STOP_R_OUT - STOP_R_IN0:.1f}mm、上の平らな所 {top_land:.1f}mm")
     if top_land < 2.0:
         errs.append("止めの上が細すぎる")
     if P.BIN_FLAT_R > HALF:
         errs.append("ゴミ箱の平らな底が板からはみ出す")
+    # 3b. すきまゲージ: 止めの上から帯まで届くか、帯・止めから離れているか、見込みのすきまを読めるか
+    reach = P.FEELER_R1 - P.FEELER_R0 - P.FEELER_LABEL
+    edge = max(abs(feeler_y(1)), abs(feeler_y(-1))) + P.FEELER_W / 2  # 板の外の縁の横の位置
+    to_strip = (P.FEELER_R0 - edge) / math.sqrt(2) - P.GAUGE_W / 2  # 内の角 → 45° の帯の縁
+    corner_deg = math.degrees(math.atan2(edge, P.FEELER_R1))  # 外の角の向き（止めは 45° ± STOP_HALF_DEG）
+    lo, hi = (2 * STOP_R_IN0 - d for d in reversed(P.BIN_BOTTOM_D_EST))
+    notes.append(f"すきまゲージ: 差し込める長さ {reach:.0f}mm（試しの止め {P.GAUGE_STOP_H:.0f}mm）、帯まで {to_strip:.1f}mm、"
+                 f"外の角の向き {corner_deg:.1f}°（止めは {45 - P.STOP_HALF_DEG:.0f}° から）。"
+                 f"見込みのすきま（押し付けて反対側。底 Ø{P.BIN_BOTTOM_D_EST[0]:.1f}〜{P.BIN_BOTTOM_D_EST[1]:.1f}）{lo:.1f}〜{hi:.1f}mm、"
+                 f"ゲージ {min(P.FEELERS)}〜{max(P.FEELERS)}mm")
+    if reach < P.GAUGE_STOP_H + 2:
+        errs.append("すきまゲージが短く、止めの下まで届かない")
+    if to_strip < 2.0:
+        errs.append("すきまゲージが帯に近い（刷ると付く）")
+    if corner_deg > 45 - P.STOP_HALF_DEG - 10:
+        errs.append("すきまゲージが止めに近い")
+    if lo < min(P.FEELERS) or hi > max(P.FEELERS):
+        errs.append("見込みのすきまが、すきまゲージの厚さの幅に入らない")
     # 4. ねじの長さ（手元: 8・10・12mm）
     nut = P.NUT_T
     bottom = P.PLATE_T + P.POST_END + nut

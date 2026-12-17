@@ -21,30 +21,30 @@
 <text x="439.8" y="537.2" font-size="11" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#444">柱 50mm（四隅。PLA で刷る）</text>
 <rect x="168.2" y="504.7" width="263.5" height="7.8" fill="#a070d0" fill-opacity="0.7" stroke="#5a2a80"/>
 <text x="439.8" y="512.6" font-size="11" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#5a2a80">ゴミ箱の板（170mm）121〜126</text>
-<path d="M160.5,504.7 L439.5,504.7 L470.5,140.4 L129.5,140.4 Z" fill="#555" fill-opacity="0.12" stroke="#333"/>
+<path d="M164.6,504.7 L435.4,504.7 L470.5,140.4 L129.5,140.4 Z" fill="#555" fill-opacity="0.12" stroke="#333"/>
 <text x="300.0" y="322.6" font-size="13" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="middle">ゴミ箱（No.335）</text>
 <text x="300.0" y="340.6" font-size="11" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="middle" fill="#444">底 約 Ø180、上 約 Ø220</text>
-<rect x="192.0" y="473.7" width="8.2" height="31.0" fill="#a070d0" fill-opacity="0.8" stroke="#5a2a80"/>
-<rect x="399.7" y="473.7" width="8.2" height="31.0" fill="#a070d0" fill-opacity="0.8" stroke="#5a2a80"/>
-<text x="194.3" y="469.7" font-size="11" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="end" fill="#5a2a80">止め（四隅）</text>
+<rect x="192.0" y="442.7" width="11.1" height="62.0" fill="#a070d0" fill-opacity="0.8" stroke="#5a2a80"/>
+<rect x="396.8" y="442.7" width="11.1" height="62.0" fill="#a070d0" fill-opacity="0.8" stroke="#5a2a80"/>
+<text x="197.2" y="438.7" font-size="11" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="end" fill="#5a2a80">止め（四隅）</text>
 <text x="439.8" y="144.4" font-size="11" font-family="'Yu Gothic','Meiryo',sans-serif" fill="#444">ゴミ箱の上の縁 361</text>
 <text x="730.0" y="80.0" font-size="14" font-family="'Yu Gothic','Meiryo',sans-serif" font-weight="bold">上から見た図（ゴミ箱の板の高さ）</text>
 <rect x="759.8" y="189.8" width="280.5" height="280.5" rx="16.5" fill="#a070d0" fill-opacity="0.25" stroke="#5a2a80" stroke-width="1.5"/>
 <circle cx="900" cy="330" r="181.5" fill="none" stroke="#333" stroke-dasharray="6 4"/>
-<circle cx="900" cy="330" r="148.5" fill="#555" fill-opacity="0.18" stroke="#333" stroke-width="1.5"/>
+<circle cx="900" cy="330" r="144.1" fill="#555" fill-opacity="0.18" stroke="#333" stroke-width="1.5"/>
 <circle cx="900" cy="330" r="140.2" fill="none" stroke="#333" stroke-dasharray="2 3"/>
 <rect x="1013.9" y="196.3" width="19.8" height="19.8" fill="#e8a040" fill-opacity="0.5" stroke="#222" stroke-dasharray="3 2"/>
 <circle cx="1023.8" cy="206.2" r="5.4" fill="#fff" stroke="#222"/>
-<path d="M1025.9,248.2 A150.2,150.2 0 0 0 981.8,204.1 L988.5,193.7 A162.5,162.5 0 0 1 1036.3,241.5 Z" fill="#a070d0" stroke="#5a2a80"/>
+<path d="M1022.3,250.6 A145.8,145.8 0 0 0 979.4,207.7 L988.5,193.7 A162.5,162.5 0 0 1 1036.3,241.5 Z" fill="#a070d0" stroke="#5a2a80"/>
 <rect x="766.4" y="196.3" width="19.8" height="19.8" fill="#e8a040" fill-opacity="0.5" stroke="#222" stroke-dasharray="3 2"/>
 <circle cx="776.2" cy="206.2" r="5.4" fill="#fff" stroke="#222"/>
-<path d="M818.2,204.1 A150.2,150.2 0 0 0 774.1,248.2 L763.7,241.5 A162.5,162.5 0 0 1 811.5,193.7 Z" fill="#a070d0" stroke="#5a2a80"/>
+<path d="M820.6,207.7 A145.8,145.8 0 0 0 777.7,250.6 L763.7,241.5 A162.5,162.5 0 0 1 811.5,193.7 Z" fill="#a070d0" stroke="#5a2a80"/>
 <rect x="1013.9" y="443.9" width="19.8" height="19.8" fill="#e8a040" fill-opacity="0.5" stroke="#222" stroke-dasharray="3 2"/>
 <circle cx="1023.8" cy="453.8" r="5.4" fill="#fff" stroke="#222"/>
-<path d="M981.8,455.9 A150.2,150.2 0 0 0 1025.9,411.8 L1036.3,418.5 A162.5,162.5 0 0 1 988.5,466.3 Z" fill="#a070d0" stroke="#5a2a80"/>
+<path d="M979.4,452.3 A145.8,145.8 0 0 0 1022.3,409.4 L1036.3,418.5 A162.5,162.5 0 0 1 988.5,466.3 Z" fill="#a070d0" stroke="#5a2a80"/>
 <rect x="766.4" y="443.9" width="19.8" height="19.8" fill="#e8a040" fill-opacity="0.5" stroke="#222" stroke-dasharray="3 2"/>
 <circle cx="776.2" cy="453.8" r="5.4" fill="#fff" stroke="#222"/>
-<path d="M774.1,411.8 A150.2,150.2 0 0 0 818.2,455.9 L811.5,466.3 A162.5,162.5 0 0 1 763.7,418.5 Z" fill="#a070d0" stroke="#5a2a80"/>
+<path d="M777.7,409.4 A145.8,145.8 0 0 0 820.6,452.3 L811.5,466.3 A162.5,162.5 0 0 1 763.7,418.5 Z" fill="#a070d0" stroke="#5a2a80"/>
 <text x="900.0" y="324.0" font-size="12" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="middle">ゴミ箱の底（約 Ø180）</text>
 <text x="900.0" y="342.0" font-size="12" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="middle">が板の上に載る</text>
 <text x="900.0" y="527.5" font-size="10" font-family="'Yu Gothic','Meiryo',sans-serif" text-anchor="middle" fill="#444">破線: ゴミ箱の上の縁（約 Ø220）</text>
